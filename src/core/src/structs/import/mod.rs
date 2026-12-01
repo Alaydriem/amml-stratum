@@ -1,7 +1,7 @@
-pub mod import_failure;
-pub mod import_request;
-pub mod import_result;
+pub mod failure;
+pub mod request;
+pub mod result;
 
-pub use import_failure::ImportFailure;
-pub use import_request::ImportRequest;
-pub use import_result::ImportResult;
+pub use failure::ImportFailure;
+pub use request::ImportRequest;
+pub use result::ImportResult;

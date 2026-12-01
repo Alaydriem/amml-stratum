@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::materials_job::MaterialsJob;
+use super::materials::job::MaterialsJob;
 use super::{
     BuildService, BuildSettingsStore, EasyPlaceService, GhostService, HudInput, ImportWorker, InboxScanner, ItemRules,
     LayoutSolver, LibraryService, LibraryStore, MarkerService, MarkerStore, MaterialCounter, MaterialsWorker,

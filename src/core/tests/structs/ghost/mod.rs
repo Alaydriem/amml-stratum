@@ -1,5 +1,5 @@
-mod block_entity_table;
+mod block_entity;
 mod miniature_groups;
 mod palette;
-mod section_key;
-mod tick_meter;
+mod section;
+mod tick;

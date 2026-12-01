@@ -1,2 +1,2 @@
-mod marker_view;
+mod view;
 mod world_key;

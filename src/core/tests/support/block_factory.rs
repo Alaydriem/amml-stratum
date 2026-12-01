@@ -1,7 +1,7 @@
-use stratum_core::structs::material::{ItemId, ItemYield, MaterialLine};
+use stratum_core::structs::material::{ItemCost, ItemId, MaterialLine};
 use stratum_core::structs::structure::{BlockState, BlockStates, StateValue};
 
-// Builds block states, item ids and expected item yields for material tests.
+// Builds block states, item ids and expected item costs for material tests.
 pub struct BlockFactory;
 
 impl BlockFactory {
@@ -29,12 +29,12 @@ impl BlockFactory {
         ItemId(format!("minecraft:{name}"))
     }
 
-    pub fn one(name: &str, count: u32) -> ItemYield {
-        ItemYield::One(Self::item(name), count)
+    pub fn one(name: &str, count: u32) -> ItemCost {
+        ItemCost::One(Self::item(name), count)
     }
 
-    pub fn two(first: &str, first_count: u32, second: &str, second_count: u32) -> ItemYield {
-        ItemYield::Two(Self::item(first), first_count, Self::item(second), second_count)
+    pub fn two(first: &str, first_count: u32, second: &str, second_count: u32) -> ItemCost {
+        ItemCost::Two(Self::item(first), first_count, Self::item(second), second_count)
     }
 
     // A material line with the default stack size.

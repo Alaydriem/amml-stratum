@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, SendTimeoutError, Sender, TrySendError, bounded};
 
-use super::structure_importer::StructureImporter;
+use super::structure::importer::StructureImporter;
 use crate::config::ImportConfig;
 use crate::errors::ImportBusy;
 use crate::structs::import::{ImportRequest, ImportResult};

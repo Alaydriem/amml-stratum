@@ -1,5 +1,5 @@
 use crate::services::BlockClassifier;
-use crate::structs::material::{ItemId, ItemYield};
+use crate::structs::material::{ItemCost, ItemId};
 use crate::structs::structure::{BlockState, StateValue};
 
 // Prefix of the light block family, which no player can hold.
@@ -78,54 +78,54 @@ impl ItemRules {
         Self
     }
 
-    pub fn items_for(&self, block: &BlockState) -> ItemYield {
+    pub fn items_for(&self, block: &BlockState) -> ItemCost {
         let Some(name) = block.name.strip_prefix(NAMESPACE) else {
-            return ItemYield::One(ItemId(block.name.clone()), 1);
+            return ItemCost::One(ItemId(block.name.clone()), 1);
         };
 
         if Self::NOT_HOLDABLE.binary_search(&name).is_ok() || name.starts_with(LIGHT_BLOCK_PREFIX) {
-            return ItemYield::None;
+            return ItemCost::None;
         }
         if BlockClassifier::is_second_half(block) {
-            return ItemYield::None;
+            return ItemCost::None;
         }
         if let Some(base) = name.strip_suffix("_double_slab") {
-            return ItemYield::One(Self::item(&format!("{base}_slab")), 2);
+            return ItemCost::One(Self::item(&format!("{base}_slab")), 2);
         }
         if name == "candle_cake" {
-            return ItemYield::Two(Self::item("cake"), 1, Self::item("candle"), 1);
+            return ItemCost::Two(Self::item("cake"), 1, Self::item("candle"), 1);
         }
         if let Some(base) = name.strip_suffix("_candle_cake") {
-            return ItemYield::Two(Self::item("cake"), 1, Self::item(&format!("{base}_candle")), 1);
+            return ItemCost::Two(Self::item("cake"), 1, Self::item(&format!("{base}_candle")), 1);
         }
         if name == "candle" || name.ends_with("_candle") {
-            return ItemYield::One(Self::item(name), Self::count_state(block, "candles").saturating_add(1));
+            return ItemCost::One(Self::item(name), Self::count_state(block, "candles").saturating_add(1));
         }
         match name {
             "sea_pickle" => {
-                return ItemYield::One(Self::item(name), Self::count_state(block, "cluster_count").saturating_add(1));
+                return ItemCost::One(Self::item(name), Self::count_state(block, "cluster_count").saturating_add(1));
             }
             "snow_layer" => {
-                return ItemYield::One(Self::item(name), Self::count_state(block, "height").saturating_add(1));
+                return ItemCost::One(Self::item(name), Self::count_state(block, "height").saturating_add(1));
             }
-            "turtle_egg" => return ItemYield::One(Self::item(name), Self::egg_count(block)),
+            "turtle_egg" => return ItemCost::One(Self::item(name), Self::egg_count(block)),
             "water" => return Self::bucket(block, "water_bucket"),
             "lava" => return Self::bucket(block, "lava_bucket"),
             _ => {}
         }
         if let Ok(position) = Self::RENAMED.binary_search_by(|(from, _)| (*from).cmp(name)) {
-            return ItemYield::One(Self::item(Self::RENAMED[position].1), 1);
+            return ItemCost::One(Self::item(Self::RENAMED[position].1), 1);
         }
         if let Some(wood) = name.strip_suffix("_wall_hanging_sign") {
-            return ItemYield::One(Self::item(&format!("{wood}_hanging_sign")), 1);
+            return ItemCost::One(Self::item(&format!("{wood}_hanging_sign")), 1);
         }
         if let Some(wood) = name.strip_suffix("_wall_sign") {
-            return ItemYield::One(Self::item(&format!("{wood}_sign")), 1);
+            return ItemCost::One(Self::item(&format!("{wood}_sign")), 1);
         }
         if let Some(wood) = name.strip_suffix("_standing_sign") {
-            return ItemYield::One(Self::item(&format!("{wood}_sign")), 1);
+            return ItemCost::One(Self::item(&format!("{wood}_sign")), 1);
         }
-        ItemYield::One(Self::item(name), 1)
+        ItemCost::One(Self::item(name), 1)
     }
 
     pub fn stack_size(&self, item: &ItemId) -> u32 {
@@ -144,10 +144,10 @@ impl ItemRules {
     }
 
     // Only a source block (depth 0) can be picked up with a bucket.
-    fn bucket(block: &BlockState, bucket: &str) -> ItemYield {
+    fn bucket(block: &BlockState, bucket: &str) -> ItemCost {
         match Self::number(block, "liquid_depth") {
-            None | Some(0) => ItemYield::One(Self::item(bucket), 1),
-            Some(_) => ItemYield::None,
+            None | Some(0) => ItemCost::One(Self::item(bucket), 1),
+            Some(_) => ItemCost::None,
         }
     }
 

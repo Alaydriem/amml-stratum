@@ -1,11 +1,11 @@
 use stratum_core::services::ItemRules;
-use stratum_core::structs::material::{ItemId, ItemYield};
+use stratum_core::structs::material::{ItemCost, ItemId};
 use stratum_core::structs::structure::StateValue;
 
 use crate::support::BlockFactory;
 
 #[test]
-fn not_holdable_blocks_yield_nothing() {
+fn not_holdable_blocks_cost_nothing() {
     let rules = ItemRules::new();
     let names = [
         "air",
@@ -26,26 +26,26 @@ fn not_holdable_blocks_yield_nothing() {
         "flowing_lava",
     ];
     for name in names {
-        assert_eq!(rules.items_for(&BlockFactory::plain(name)), ItemYield::None, "{name}");
+        assert_eq!(rules.items_for(&BlockFactory::plain(name)), ItemCost::None, "{name}");
     }
 }
 
 #[test]
-fn upper_halves_yield_nothing() {
+fn upper_halves_cost_nothing() {
     let rules = ItemRules::new();
     let upper = [("upper_block_bit", StateValue::Bool(true))];
     let lower = [("upper_block_bit", StateValue::Bool(false))];
     let doors = ["oak_door", "iron_door", "copper_door", "pale_oak_door"];
     let plants = ["sunflower", "lilac", "rose_bush", "peony", "tall_grass", "large_fern", "pitcher_plant"];
     for name in doors.iter().chain(plants.iter()) {
-        assert_eq!(rules.items_for(&BlockFactory::block(name, &upper)), ItemYield::None, "{name} upper");
+        assert_eq!(rules.items_for(&BlockFactory::block(name, &upper)), ItemCost::None, "{name} upper");
         assert_eq!(rules.items_for(&BlockFactory::block(name, &lower)), BlockFactory::one(name, 1), "{name} lower");
     }
     let head = [("head_piece_bit", StateValue::Bool(true))];
     let foot = [("head_piece_bit", StateValue::Bool(false))];
-    assert_eq!(rules.items_for(&BlockFactory::block("bed", &head)), ItemYield::None);
+    assert_eq!(rules.items_for(&BlockFactory::block("bed", &head)), ItemCost::None);
     assert_eq!(rules.items_for(&BlockFactory::block("bed", &foot)), BlockFactory::one("bed", 1));
-    assert_eq!(rules.items_for(&BlockFactory::block("red_bed", &head)), ItemYield::None);
+    assert_eq!(rules.items_for(&BlockFactory::block("red_bed", &head)), ItemCost::None);
     assert_eq!(rules.items_for(&BlockFactory::block("red_bed", &foot)), BlockFactory::one("red_bed", 1));
 }
 
@@ -53,11 +53,11 @@ fn upper_halves_yield_nothing() {
 fn state_bits_stored_as_integers_still_count() {
     let rules = ItemRules::new();
     let upper = [("upper_block_bit", StateValue::Int(1))];
-    assert_eq!(rules.items_for(&BlockFactory::block("oak_door", &upper)), ItemYield::None);
+    assert_eq!(rules.items_for(&BlockFactory::block("oak_door", &upper)), ItemCost::None);
 }
 
 #[test]
-fn double_slab_yields_two_slabs() {
+fn double_slab_costs_two_slabs() {
     let rules = ItemRules::new();
     assert_eq!(rules.items_for(&BlockFactory::plain("oak_double_slab")), BlockFactory::one("oak_slab", 2));
     assert_eq!(
@@ -68,7 +68,7 @@ fn double_slab_yields_two_slabs() {
 }
 
 #[test]
-fn wall_and_standing_variants_yield_their_item() {
+fn wall_and_standing_variants_cost_their_item() {
     let rules = ItemRules::new();
     let cases = [
         ("wall_sign", "oak_sign"),
@@ -85,14 +85,14 @@ fn wall_and_standing_variants_yield_their_item() {
 }
 
 #[test]
-fn only_liquid_sources_yield_buckets() {
+fn only_liquid_sources_cost_buckets() {
     let rules = ItemRules::new();
     let source = [("liquid_depth", StateValue::Int(0))];
     let flowing = [("liquid_depth", StateValue::Int(3))];
     assert_eq!(rules.items_for(&BlockFactory::block("water", &source)), BlockFactory::one("water_bucket", 1));
     assert_eq!(rules.items_for(&BlockFactory::block("lava", &source)), BlockFactory::one("lava_bucket", 1));
-    assert_eq!(rules.items_for(&BlockFactory::block("water", &flowing)), ItemYield::None);
-    assert_eq!(rules.items_for(&BlockFactory::block("lava", &flowing)), ItemYield::None);
+    assert_eq!(rules.items_for(&BlockFactory::block("water", &flowing)), ItemCost::None);
+    assert_eq!(rules.items_for(&BlockFactory::block("lava", &flowing)), ItemCost::None);
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn count_blocks_without_their_state_count_once() {
 }
 
 #[test]
-fn candle_cake_yields_cake_and_candle() {
+fn candle_cake_costs_cake_and_candle() {
     let rules = ItemRules::new();
     assert_eq!(rules.items_for(&BlockFactory::plain("candle_cake")), BlockFactory::two("cake", 1, "candle", 1));
     assert_eq!(
@@ -171,7 +171,7 @@ fn candle_cake_yields_cake_and_candle() {
 }
 
 #[test]
-fn other_blocks_yield_themselves() {
+fn other_blocks_cost_themselves() {
     let rules = ItemRules::new();
     assert_eq!(rules.items_for(&BlockFactory::plain("stone_bricks")), BlockFactory::one("stone_bricks", 1));
     assert_eq!(rules.items_for(&BlockFactory::plain("oak_door")), BlockFactory::one("oak_door", 1));
@@ -182,7 +182,7 @@ fn other_namespaces_pass_through() {
     let rules = ItemRules::new();
     assert_eq!(
         rules.items_for(&BlockFactory::namespaced("mymod:air")),
-        ItemYield::One(ItemId("mymod:air".to_string()), 1)
+        ItemCost::One(ItemId("mymod:air".to_string()), 1)
     );
 }
 
@@ -203,7 +203,7 @@ fn stack_sizes_follow_the_table() {
 }
 
 #[test]
-fn wall_hanging_signs_yield_their_hanging_sign() {
+fn wall_hanging_signs_cost_their_hanging_sign() {
     let rules = ItemRules::new();
     let cases =
         [("spruce_wall_hanging_sign", "spruce_hanging_sign"), ("pale_oak_wall_hanging_sign", "pale_oak_hanging_sign")];

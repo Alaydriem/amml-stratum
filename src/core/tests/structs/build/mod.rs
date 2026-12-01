@@ -1,1 +1,1 @@
-mod settings_book;
+mod settings;

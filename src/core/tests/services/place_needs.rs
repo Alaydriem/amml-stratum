@@ -1,7 +1,7 @@
 use stratum_core::services::{ItemRules, PlaceNeeds};
 use stratum_core::structs::easy_place::{FaceRule, Half, PlaceNeed};
 use stratum_core::structs::ghost::GhostPalette;
-use stratum_core::structs::material::ItemYield;
+use stratum_core::structs::material::ItemCost;
 use stratum_core::structs::structure::{BlockState, StateValue};
 
 use crate::support::BlockFactory;
@@ -34,8 +34,8 @@ fn liquids_and_upper_halves_are_not_targets() {
     let lower = [("upper_block_bit", StateValue::Bool(false))];
     let lower_door = BlockFactory::block("oak_door", &lower);
     let expected = match ItemRules::new().items_for(&lower_door) {
-        ItemYield::One(item, _) => item,
-        other => panic!("unexpected yield {other:?}"),
+        ItemCost::One(item, _) => item,
+        other => panic!("unexpected cost {other:?}"),
     };
     let needs = Needs::of(vec![
         BlockFactory::plain("water"),

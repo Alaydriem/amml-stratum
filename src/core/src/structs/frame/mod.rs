@@ -1,3 +1,3 @@
-pub mod frame_status;
+pub mod status;
 
-pub use frame_status::FrameStatus;
+pub use status::FrameStatus;

@@ -1,5 +1,5 @@
-mod block_actor_pool;
+mod actor;
 mod block_resolver;
-mod ghost_renderer;
 mod group_tracker;
+mod renderer;
 mod skull_pose_map;

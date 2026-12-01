@@ -1,6 +1,4 @@
-pub mod block_look;
-pub mod block_shape;
-pub mod block_texture;
+pub mod block;
 pub mod bounds;
 pub mod br_entry;
 pub mod frame;
@@ -18,9 +16,7 @@ pub mod stats;
 pub mod stop;
 pub mod texture_tint;
 
-pub use block_look::BlockLook;
-pub use block_shape::BlockShape;
-pub use block_texture::BlockTexture;
+pub use block::{BlockLook, BlockShape, BlockTexture};
 pub use bounds::PreviewBounds;
 pub use br_entry::BrEntry;
 pub use frame::PreviewFrame;

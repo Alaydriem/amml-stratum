@@ -1,7 +1,7 @@
 use crate::services::ItemRules;
 use crate::structs::easy_place::{FaceRule, Half, PlaceNeed};
 use crate::structs::ghost::GhostPalette;
-use crate::structs::material::ItemYield;
+use crate::structs::material::ItemCost;
 use crate::structs::structure::{BlockState, StateValue};
 
 const NOT_A_TARGET: PlaceNeed = PlaceNeed::NotTarget;
@@ -36,15 +36,15 @@ impl PlaceNeeds {
                 continue;
             }
             let (item, slab_of) = match rules.items_for(block) {
-                ItemYield::None => {
+                ItemCost::None => {
                     needs.push(PlaceNeed::NotTarget);
                     continue;
                 }
-                ItemYield::One(item, count) => {
+                ItemCost::One(item, count) => {
                     let slab_of = (count == 2 && short.ends_with("_double_slab")).then(|| item.0.clone());
                     (item, slab_of)
                 }
-                ItemYield::Two(first, ..) => (first, None),
+                ItemCost::Two(first, ..) => (first, None),
             };
             needs.push(PlaceNeed::Place {
                 item,

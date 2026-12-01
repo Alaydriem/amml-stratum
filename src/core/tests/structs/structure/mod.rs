@@ -1,2 +1,2 @@
-mod block_entities;
+mod block;
 mod sparse_layer;

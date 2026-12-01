@@ -6,3 +6,4 @@ mod marker;
 mod material;
 mod preview;
 mod structure;
+mod worker_wakeups;

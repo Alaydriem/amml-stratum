@@ -5,5 +5,4 @@ mod rasterizer;
 mod service;
 mod shape_rules;
 mod source_locator;
-mod texture_decoder;
-mod texture_pack;
+mod texture;

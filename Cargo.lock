@@ -1701,6 +1701,7 @@ version = "26.63.8"
 dependencies = [
  "png",
  "stratum-core",
+ "tempfile",
 ]
 
 [[package]]

@@ -5,16 +5,10 @@ pub mod inventory_reader;
 pub mod probe_reader;
 pub mod request_tracker;
 pub mod spot_reader;
-pub mod use_cycle;
-pub mod use_driver;
-pub mod use_executor;
-pub mod use_flags;
+pub mod use_call;
 
 pub use inventory_reader::InventoryReader;
 pub use probe_reader::ProbeReader;
 pub use request_tracker::RequestTracker;
 pub use spot_reader::SpotReader;
-pub use use_cycle::UseCycle;
-pub use use_driver::UseDriver;
-pub use use_executor::UseExecutor;
-pub use use_flags::UseFlags;
+pub use use_call::{UseCycle, UseDriver, UseExecutor, UseFlags};

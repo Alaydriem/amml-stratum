@@ -1,23 +1,17 @@
 pub mod block_grid;
-pub mod build_core;
-pub mod build_facts;
-pub mod build_world;
+pub mod build;
 pub mod client_source;
 pub mod command_sink;
 pub mod dialog_runner;
 pub mod palette_game;
-pub mod use_core;
-pub mod use_core_holder;
+pub mod use_call;
 pub mod world_source;
 
 pub use block_grid::BlockGrid;
-pub use build_core::BuildCore;
-pub use build_facts::BuildFacts;
-pub use build_world::BuildWorld;
+pub use build::{BuildCore, BuildFacts, BuildWorld};
 pub use client_source::ClientSource;
 pub use command_sink::CommandSink;
 pub use dialog_runner::DialogRunner;
 pub use palette_game::PaletteGame;
-pub use use_core::UseCore;
-pub use use_core_holder::UseCoreHolder;
+pub use use_call::{UseCore, UseCoreHolder};
 pub use world_source::WorldSource;
