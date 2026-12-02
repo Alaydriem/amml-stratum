@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use stratum_core::structs::ghost::{GhostBlockEntityTable, GhostDraw, GhostJob};
+use stratum_core::config::GhostConfig;
+use stratum_core::structs::ghost::{GhostBlockEntityTable, GhostBorderLook, GhostDraw, GhostJob};
 
 use super::GhostOutbox;
 
@@ -17,6 +18,7 @@ pub struct GhostTake {
     clear_all: bool,
     slot_capacity: u32,
     opacity: f32,
+    border_look: GhostBorderLook,
     // Clockwise quarter turns, 0 to 3.
     rotation: u8,
     draws: Vec<GhostDraw>,
@@ -39,6 +41,7 @@ impl GhostTake {
             clear_all: false,
             slot_capacity: 0,
             opacity: 1.0,
+            border_look: GhostConfig::default().border_look(),
             rotation: 0,
             draws: Vec::new(),
             jobs: Vec::new(),
@@ -59,6 +62,7 @@ impl GhostTake {
         self.clear_all = outbox.clear_all();
         self.slot_capacity = outbox.slot_capacity();
         self.opacity = outbox.opacity();
+        self.border_look = outbox.border_look();
         self.rotation = outbox.rotation().quarters();
         self.draws.clear();
         self.draws.extend_from_slice(outbox.draws());
@@ -104,6 +108,11 @@ impl GhostTake {
     // 0 to 1, the alpha of every ghost vertex.
     pub fn opacity(&self) -> f32 {
         self.opacity
+    }
+
+    // Colours, width and style of the border.
+    pub fn border_look(&self) -> GhostBorderLook {
+        self.border_look
     }
 
     // 0 to 3 clockwise quarter turns seen from above, as Minecraft's Rotate90: each block state is turned by it.

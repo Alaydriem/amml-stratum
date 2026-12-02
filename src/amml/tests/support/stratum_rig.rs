@@ -70,6 +70,7 @@ impl StratumRig {
             Area::RENDER_BLOCK_MESHER,
             Area::WORLD_BLOCK_STATES,
             Area::RENDER_WATER_TINT,
+            Area::RENDER_MESHER_CELL_STATES,
             Area::RENDER_BLOCK_ENTITIES,
             Area::RENDER_CHEST_PAIR,
             Area::RENDER_SKULL_POSE,

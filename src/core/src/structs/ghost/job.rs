@@ -29,6 +29,8 @@ pub struct GhostJob {
     pub slot_size: [u32; 3],
     // The cells drawn with the block actor renderer. Empty for a group job and the marker.
     pub block_entities: Vec<GhostBlockEntity>,
+    // The shim builds the missing block outline of the layer after the mesh. Only a Layer job of a full part sets it.
+    pub border: bool,
 }
 
 impl GhostJob {
@@ -47,6 +49,7 @@ impl GhostJob {
             group_offset: [0; 3],
             slot_size: [0; 3],
             block_entities: Vec::new(),
+            border: false,
         }
     }
 }

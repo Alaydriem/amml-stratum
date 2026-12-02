@@ -46,6 +46,12 @@ pub(crate) struct Slot {
     // How many times the job at the current group index waited `PENDING_PLANS` plans and went out
     // again. Zero when the index moves or the build starts again.
     pub group_expiries: u32,
+    // Builds in a row that finished while a chunk of the part was not loaded, up to
+    // `GhostScheduler::UNLOADED_RETRIES`.
+    pub unloaded_retries: u32,
+    // The plan count at which the last such build was answered; the slot builds again once the wait of
+    // that retry has passed (`Slot::retry_due`). None when no retry waits.
+    pub retry_from: Option<u32>,
 }
 
 impl Slot {
@@ -69,12 +75,28 @@ impl Slot {
             answered: false,
             finishing: false,
             group_expiries: 0,
+            unloaded_retries: 0,
+            retry_from: None,
         }
     }
 
     // Handed out and not yet reported once.
     pub fn unreported(&self) -> bool {
         self.state == SlotState::Pending && !self.reported
+    }
+
+    // A built slot whose last build saw an unloaded chunk is due once it has waited `first_wait` plans for
+    // the first retry, and twice as long for each retry after it.
+    pub fn retry_due(&self, plans: u32, first_wait: u32) -> bool {
+        let doublings = self.unloaded_retries.saturating_sub(1).min(16);
+        let wait = first_wait.saturating_mul(1 << doublings);
+        self.state == SlotState::Built && self.retry_from.is_some_and(|from| plans.wrapping_sub(from) >= wait)
+    }
+
+    // The next normal trigger starts a new count.
+    pub fn forget_retries(&mut self) {
+        self.unloaded_retries = 0;
+        self.retry_from = None;
     }
 
     // The slot builds or built a merged group mesh.

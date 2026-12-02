@@ -104,6 +104,18 @@ uses {
       required = true
     }
   }
+  feature "ghost_border" {
+    area "render.mesher_cell_states" {
+      version  = 1
+      required = false
+    }
+  }
+  feature "ghost_chunks" {
+    area "world.chunk_read" {
+      version  = 1
+      required = false
+    }
+  }
   feature "block_changes" {
     event "world.block_changed" {
       version  = 2

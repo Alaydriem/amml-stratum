@@ -76,6 +76,7 @@ impl GhostScene {
                 generation: frame.generation,
                 bytes,
                 ok: true,
+                world_loaded: true,
             });
         }
         controller.apply_ghost_report(&report);

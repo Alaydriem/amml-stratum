@@ -4,12 +4,20 @@ use std::time::Instant;
 use amml_api::amml_abi::{AmmlStatus, BlockEntityPass, WorldRendered};
 use amml_api::{
     ApiError, BlockEntities, BlockEntityCamera, BlockEntityGhost, BlockEntityPassExt, BlockGrid, BlockHandle,
-    BlockMesher, BlockPos, Blocks, GhostEntityOptions, MeshId, MesherOptions, Transform, Vec3, WorldCanvas,
-    WorldRenderedExt,
+    BlockMesher, BlockPos, BlockSource, Blocks, CellState, Client, ColorQuad, GhostEntityOptions, MeshId, MeshStyle,
+    MesherOptions, Transform, Vec3, WorldCanvas, WorldRenderedExt,
 };
-use stratum_core::structs::ghost::{GhostBlockEntity, GhostBlockEntityTable, GhostJob, GhostJobMode, SlotBuilt};
+use stratum_core::config::GhostConfig;
+use stratum_core::services::{GhostBorder, GhostBorderMerge};
+use stratum_core::structs::ghost::{
+    GhostBlockEntity, GhostBlockEntityTable, GhostBorderLook, GhostBorderQuad, GhostCellState, GhostDraw, GhostJob,
+    GhostJobMode, SlotBuilt,
+};
 
-use crate::ghost::{BlockActorCell, BlockActorKey, BlockActorPool, BlockResolver, GroupTracker, SkullPoseMap};
+use crate::ghost::{
+    BlockActorCell, BlockActorKey, BlockActorPool, BlockResolver, CellStateMap, ChunkLoadReader, GroupTracker,
+    SkullPoseMap,
+};
 use crate::services::{GhostTake, SharedGhost};
 use crate::types::GroupStep;
 
@@ -25,9 +33,18 @@ use crate::types::GroupStep;
 /// The block-entity cells of each slot's job are kept with the slot and drawn as the loader's block entity ghosts in
 /// the game's block-entity pass, for the full-size slots that were in view in the last frame.
 ///
+/// A slot also holds the border quads of its job when it asked for one: the outline of the cells that still need a
+/// block, from the cell states the mesher gave. The border quads of every listed full-size slot are merged into one
+/// quad list in one space and drawn as one mesh set (at most `GhostBorderMerge::MAX_MESHES` meshes) after all the
+/// block meshes; the set is built again only when a slot's border quads or the list of listed border slots change. The
+/// border is off for good once the loader gives no cell states.
+///
 /// Bound: the slot table and every per-slot vector hold `slot_capacity` entries, which changes only with the config;
-/// each slot's block-entity cells are at most the cells of one job; the palette holds one handle per palette id; the
-/// ghost pool has its own bound.
+/// each slot's border quads are at most `GhostBorder::MAX_QUADS * GhostBorder::MAX_MESHES`, and a freed slot keeps
+/// no more than `GhostBorder::MAX_QUADS` of capacity; the merged quad buffer holds at most
+/// `GhostBorderMerge::MAX_MESHES * GhostBorder::MAX_QUADS` quads; the list of listed border slots holds at most
+/// `slot_capacity` entries; each slot's block-entity cells are at most the cells of one job; the palette holds one
+/// handle per palette id; the ghost pool has its own bound.
 pub struct GhostRenderer {
     // the loader epoch of the world the slots and handles belong to; 0 outside a world
     epoch: u64,
@@ -41,6 +58,27 @@ pub struct GhostRenderer {
     water_tint: bool,
     blocks: BlockResolver,
     slots: Vec<Option<MeshId>>,
+    // the border quads of each slot, sized like `slots`, in the slot's padded grid space
+    slot_border_quads: Vec<Vec<GhostBorderQuad>>,
+    merge: GhostBorderMerge,
+    // the merged border meshes, and the world block their space starts at
+    merged: [Option<MeshId>; GhostBorderMerge::MAX_MESHES],
+    merged_anchor: [i32; 3],
+    // the merged meshes no longer match the slots' border quads or the listed set
+    merged_dirty: bool,
+    // the listed full-size slots that hold border quads, in draw order, as of the last merge, each with its base
+    // relative to the first one's
+    merged_listed: Vec<(u32, [i32; 3])>,
+    // the loader serves cell states, and the border is still wanted
+    border: bool,
+    // the loader serves chunk reads, so a built part can say whether its chunks were loaded
+    chunk_load: bool,
+    border_look: GhostBorderLook,
+    outline: GhostBorder,
+    // scratch of the border build, reused for every job: one cell state per cell of the largest padded grid
+    cell_states: Vec<CellState>,
+    ghost_states: Vec<GhostCellState>,
+    colour_quads: Vec<ColorQuad>,
     group: GroupTracker,
     generation: u64,
     built: Vec<SlotBuilt>,
@@ -51,6 +89,7 @@ pub struct GhostRenderer {
     order: Vec<u32>,
     culled: u32,
     meshes_drawn: u32,
+    border_meshes_drawn: u32,
     // set on a join or when the loader dropped the meshes, cleared once a report has carried it
     world_reset: bool,
     palette_resolved: bool,
@@ -59,6 +98,8 @@ pub struct GhostRenderer {
     skipped_cells: u32,
     // a build or draw error was logged since the last join, so each kind is logged once per world
     build_error_logged: bool,
+    border_error_logged: bool,
+    chunk_load_logged: bool,
     draw_error_logged: bool,
     pool: BlockActorPool<BlockEntityGhost>,
     table: Option<Arc<GhostBlockEntityTable>>,
@@ -73,6 +114,10 @@ impl GhostRenderer {
     pub const GPU_BYTES_PER_VERTEX: u64 = 20;
     /// A group mesh's own index buffer holds 32-bit indices.
     pub const INDEX_BYTES: u64 = 4;
+    // A border mesh holds the same tessellator fields as a block mesh (position, packed colour and the first UV set;
+    // the loader's `MeshBuilder::write` fills exactly those for a colour quad), so a border vertex takes the block
+    // mesh's measured size.
+    pub const BORDER_BYTES_PER_VERTEX: u64 = Self::GPU_BYTES_PER_VERTEX;
     const VERTICES_PER_QUAD: u64 = 4;
     const INDICES_PER_QUAD: u64 = 6;
     // the quads an appended cell is counted at before its group is finished: a full cube
@@ -82,7 +127,7 @@ impl GhostRenderer {
     // the frames between two tries to make a joined world usable: its blocks can be found later than the join
     const RETRY_FRAMES: u32 = 60;
 
-    pub fn new(water_tint: bool) -> Self {
+    pub fn new(water_tint: bool, border: bool, chunk_load: bool) -> Self {
         Self {
             epoch: 0,
             core_epoch: 0,
@@ -92,6 +137,19 @@ impl GhostRenderer {
             water_tint,
             blocks: BlockResolver::new(),
             slots: Vec::new(),
+            slot_border_quads: Vec::new(),
+            merge: GhostBorderMerge::new(),
+            merged: [None; GhostBorderMerge::MAX_MESHES],
+            merged_anchor: [0; 3],
+            merged_dirty: false,
+            merged_listed: Vec::new(),
+            border,
+            chunk_load,
+            border_look: GhostConfig::default().border_look(),
+            outline: GhostBorder::new(),
+            cell_states: Vec::new(),
+            ghost_states: Vec::new(),
+            colour_quads: Vec::new(),
             group: GroupTracker::new(),
             generation: 0,
             built: Vec::new(),
@@ -100,12 +158,15 @@ impl GhostRenderer {
             order: Vec::new(),
             culled: 0,
             meshes_drawn: 0,
+            border_meshes_drawn: 0,
             world_reset: false,
             palette_resolved: false,
             build_us: 0,
             cells_built: 0,
             skipped_cells: 0,
             build_error_logged: false,
+            border_error_logged: false,
+            chunk_load_logged: false,
             draw_error_logged: false,
             pool: BlockActorPool::new(),
             table: None,
@@ -122,6 +183,7 @@ impl GhostRenderer {
         epoch: u64,
         blocks: &Blocks,
         entities: &BlockEntities,
+        client: Option<&Client<'_>>,
         ghost: &SharedGhost,
     ) {
         let Some(canvas) = event.canvas() else { return };
@@ -144,13 +206,23 @@ impl GhostRenderer {
         } else if self.joined() && !self.usable {
             self.retry_join(blocks);
         }
-        self.apply(&take, &canvas, mesher.as_ref(), blocks, entities);
+        self.apply(&take, &canvas, mesher.as_ref(), blocks, entities, client);
         let draw_us = self.draw(&take, &canvas);
         drop(take);
         let unknown = self.blocks.take_unknown();
         let default_state = self.blocks.take_default_state();
         let world_reset = self.world_reset;
-        let Self { built, palette_resolved, build_us, meshes_drawn, cells_built, skipped_cells, culled, .. } = self;
+        let Self {
+            built,
+            palette_resolved,
+            build_us,
+            meshes_drawn,
+            border_meshes_drawn,
+            cells_built,
+            skipped_cells,
+            culled,
+            ..
+        } = self;
         let sent = ghost.report(world_reset, |report| {
             report.built.clear();
             report.built.extend_from_slice(built);
@@ -162,6 +234,7 @@ impl GhostRenderer {
             report.draw_frames = 1;
             report.draw_us_max = draw_us;
             report.meshes_drawn = *meshes_drawn;
+            report.border_meshes_drawn = *border_meshes_drawn;
             report.cells_built = *cells_built;
             report.skipped_cells = *skipped_cells;
             report.culled = *culled;
@@ -234,9 +307,14 @@ impl GhostRenderer {
         self.rejoin = true;
     }
 
-    /// The meshes the slot table holds.
+    /// The meshes the slot table and the merged border set hold.
     pub fn meshes(&self) -> usize {
-        self.slots.iter().filter(|slot| slot.is_some()).count()
+        self.slots.iter().chain(self.merged.iter()).filter(|slot| slot.is_some()).count()
+    }
+
+    /// Whether a job that asks for a border still gets one: false once the loader gives no cell states.
+    pub fn border_on(&self) -> bool {
+        self.border
     }
 
     /// The ghosts the pool holds.
@@ -294,6 +372,8 @@ impl GhostRenderer {
         self.usable = self.blocks.join(blocks);
         self.retry_frames = 0;
         self.build_error_logged = false;
+        self.border_error_logged = false;
+        self.chunk_load_logged = false;
         self.draw_error_logged = false;
         curia::info!("ghost renderer joined the world", { usable: self.usable, epoch: epoch });
     }
@@ -321,6 +401,8 @@ impl GhostRenderer {
                 let _ = canvas.free(mesh);
             }
         }
+        self.slot_border_quads.iter_mut().for_each(GhostBorder::release);
+        self.free_merged(canvas);
         self.entity_cells.iter_mut().for_each(Vec::clear);
         self.visible.clear();
         self.pool.clear(|ghost| entities.free(ghost));
@@ -335,6 +417,20 @@ impl GhostRenderer {
         if let Some(mesh) = self.slots.get_mut(slot).and_then(Option::take) {
             let _ = canvas.free(mesh);
         }
+        if let Some(quads) = self.slot_border_quads.get_mut(slot) {
+            self.merged_dirty |= !quads.is_empty();
+            GhostBorder::release(quads);
+        }
+    }
+
+    // frees the merged border meshes, when there is a canvas to free them with, and marks the set to be built again
+    fn free_merged(&mut self, canvas: Option<&WorldCanvas<'_>>) {
+        for mesh in self.merged.iter_mut().filter_map(Option::take) {
+            if let Some(canvas) = canvas {
+                let _ = canvas.free(mesh);
+            }
+        }
+        self.merged_dirty = true;
     }
 
     // in core's order: free every slot, then the frees, then the palette, then the jobs
@@ -345,6 +441,7 @@ impl GhostRenderer {
         mesher: Option<&BlockMesher<'_>>,
         blocks: &Blocks,
         entities: &BlockEntities,
+        client: Option<&Client<'_>>,
     ) {
         let capacity = take.slot_capacity() as usize;
         if capacity != self.slots.len() {
@@ -354,6 +451,10 @@ impl GhostRenderer {
             }
             self.slots.clear();
             self.slots.resize_with(capacity, || None);
+            self.slot_border_quads.clear();
+            self.slot_border_quads.resize_with(capacity, Vec::new);
+            self.free_merged(Some(canvas));
+            self.merged_listed = Vec::with_capacity(capacity);
             self.built.clear();
             self.built.reserve(capacity);
             self.sizes = vec![[0; 3]; capacity];
@@ -398,15 +499,23 @@ impl GhostRenderer {
             self.blocks.resolve(blocks, palette, take.rotation());
             curia::info!("ghost palette resolved", { us: Self::micros(start) });
         }
-        self.build(take, canvas, mesher);
+        self.build(take, canvas, mesher, client);
     }
 
-    fn build(&mut self, take: &GhostTake, canvas: &WorldCanvas<'_>, mesher: Option<&BlockMesher<'_>>) {
+    fn build(
+        &mut self,
+        take: &GhostTake,
+        canvas: &WorldCanvas<'_>,
+        mesher: Option<&BlockMesher<'_>>,
+        client: Option<&Client<'_>>,
+    ) {
         self.built.clear();
         self.build_us = 0;
         self.cells_built = 0;
         self.skipped_cells = 0;
         let alpha = (take.opacity().clamp(0.0, 1.0) * Self::ALPHA_MAX).round() as u8;
+        self.border_look = take.border_look();
+        let source = self.chunk_source(take, client);
         for (generation, job) in take.jobs() {
             // a job of another generation belongs to a build core has already replaced
             if *generation != take.generation()
@@ -417,12 +526,30 @@ impl GhostRenderer {
             }
             let start = Instant::now();
             if job.mode == GhostJobMode::Replace {
-                self.build_replace(job, *generation, canvas, mesher, alpha);
+                self.build_replace(job, *generation, canvas, mesher, alpha, source.as_ref());
             } else {
                 self.build_group(job, *generation, canvas, mesher, alpha);
             }
             self.build_us += Self::micros(start);
         }
+    }
+
+    // the block source the chunk reads of this take's builds go through; none when the take builds nothing, the loader
+    // serves no chunk reads, or there is no client, player or block source (the parts then count as loaded, and the
+    // last case is logged once per world)
+    fn chunk_source<'f>(&mut self, take: &GhostTake, client: Option<&Client<'f>>) -> Option<BlockSource<'f>> {
+        if !self.chunk_load || take.jobs().is_empty() {
+            return None;
+        }
+        let source = client.and_then(Client::local_player).and_then(|player| player.block_source());
+        if source.is_some() {
+            return source;
+        }
+        if !self.chunk_load_logged {
+            self.chunk_load_logged = true;
+            curia::info!("ghost chunk load not readable, parts count as loaded", {});
+        }
+        None
     }
 
     // the mesher grid of a job: its padded cells, the world position of the padded corner and the palette handles
@@ -473,10 +600,28 @@ impl GhostRenderer {
         canvas: &WorldCanvas<'_>,
         mesher: Option<&BlockMesher<'_>>,
         alpha: u8,
+        source: Option<&BlockSource<'_>>,
     ) {
         let slot = job.slot as usize;
+        let options = self.options(job, alpha);
+        let mut with_border = job.border && self.border;
         let built = match mesher.filter(|_| self.usable) {
-            Some(mesher) => mesher.build(&Self::grid(job, self.blocks.handles()), &self.options(job, alpha)),
+            Some(mesher) => {
+                let grid = Self::grid(job, self.blocks.handles());
+                if with_border {
+                    match mesher.build_with_states(&grid, &options, &mut self.cell_states) {
+                        Err(ApiError::NotAvailable) => {
+                            self.border = false;
+                            with_border = false;
+                            curia::info!("ghost border off, the loader gives no cell states", {});
+                            mesher.build(&grid, &options)
+                        }
+                        built => built,
+                    }
+                } else {
+                    mesher.build(&grid, &options)
+                }
+            }
             None => Err(ApiError::NotReady),
         };
         // a build the world could not make yet keeps the slot's last mesh; core builds it again
@@ -490,7 +635,10 @@ impl GhostRenderer {
                 if built.quads > 0 {
                     self.slots[slot] = Some(built.mesh);
                 }
-                let bytes = u64::from(built.quads) * Self::VERTICES_PER_QUAD * Self::GPU_BYTES_PER_VERTEX;
+                let mut bytes = u64::from(built.quads) * Self::VERTICES_PER_QUAD * Self::GPU_BYTES_PER_VERTEX;
+                if with_border {
+                    bytes += self.build_border(job);
+                }
                 (true, bytes, built.skipped)
             }
             Err(error) => {
@@ -505,7 +653,20 @@ impl GhostRenderer {
             self.cells_built += Self::filled_cells(job).saturating_sub(skipped_count);
             self.skipped_cells += skipped_count;
         }
-        self.built.push(SlotBuilt { slot: job.slot, serial: job.serial, generation, bytes, ok });
+        // a build that compared no cell with the world cannot be wrong about it
+        let compared = ok && (job.skip_matching || with_border) && Self::filled_cells(job) > 0;
+        let world_loaded =
+            !compared || source.is_none_or(|source| ChunkLoadReader::loaded(source, job.origin, job.dims));
+        self.built.push(SlotBuilt { slot: job.slot, serial: job.serial, generation, bytes, ok, world_loaded });
+    }
+
+    // builds the outline of the cell states the last build gave into the slot's border quads; gives their GPU bytes
+    fn build_border(&mut self, job: &GhostJob) -> u64 {
+        CellStateMap::convert(&self.cell_states, &mut self.ghost_states);
+        let Some(quads) = self.slot_border_quads.get_mut(job.slot as usize) else { return 0 };
+        self.outline.build(job.dims, &self.ghost_states, &self.border_look, quads);
+        self.merged_dirty = true;
+        quads.len() as u64 * Self::VERTICES_PER_QUAD * Self::BORDER_BYTES_PER_VERTEX
     }
 
     // an Append adds the job's cells to the open group, a Finish makes the group the slot's mesh; a job applied
@@ -519,7 +680,14 @@ impl GhostRenderer {
         alpha: u8,
     ) {
         let slot = job.slot as usize;
-        let answer = |bytes: u64, ok: bool| SlotBuilt { slot: job.slot, serial: job.serial, generation, bytes, ok };
+        let answer = |bytes: u64, ok: bool| SlotBuilt {
+            slot: job.slot,
+            serial: job.serial,
+            generation,
+            bytes,
+            ok,
+            world_loaded: true,
+        };
         match self.group.step(job) {
             GroupStep::Ignore => return,
             GroupStep::Repeat => {
@@ -655,6 +823,7 @@ impl GhostRenderer {
     fn draw(&mut self, take: &GhostTake, canvas: &WorldCanvas<'_>) -> u64 {
         self.culled = 0;
         self.meshes_drawn = 0;
+        self.border_meshes_drawn = 0;
         self.visible.clear();
         if !self.usable {
             return 0;
@@ -663,11 +832,17 @@ impl GhostRenderer {
         let camera = canvas.camera_position().map_or([0.0; 3], |camera| [camera.x, camera.y, camera.z]);
         let count = self.cull(take, canvas.clip_matrix().as_ref(), camera);
         self.keep_visible(take, count);
+        self.update_merged(take, canvas);
         let mut drawn = 0;
+        let mut border_drawn = 0;
         let mut stale = false;
+        let mut border_in_view = false;
         for index in 0..count {
             let draw = take.draws()[self.order[index] as usize];
-            let Some(mesh) = self.slots.get(draw.slot as usize).copied().flatten() else { continue };
+            let slot = draw.slot as usize;
+            let ghost = self.slots.get(slot).copied().flatten();
+            border_in_view |= self.lists_border(&draw);
+            let Some(mesh) = ghost else { continue };
             let back = |axis: usize| (draw.offset[axis] - 1) as f32 * draw.scale;
             let transform = Transform {
                 origin: BlockPos { x: draw.origin[0], y: draw.origin[1], z: draw.origin[2] },
@@ -687,15 +862,128 @@ impl GhostRenderer {
                 }
             }
         }
+        // the merged border over every block mesh, once
+        if border_in_view {
+            let [x, y, z] = self.merged_anchor;
+            let transform = Transform {
+                origin: BlockPos { x, y, z },
+                offset: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+                scale: 1.0,
+                yaw_degrees: 0.0,
+            };
+            for mesh in self.merged.iter().flatten() {
+                match canvas.draw(*mesh, transform) {
+                    Ok(()) => {
+                        drawn += 1;
+                        border_drawn += 1;
+                    }
+                    Err(ApiError::Stale) => stale = true,
+                    Err(ApiError::NotReady) => {}
+                    Err(error) => {
+                        if !self.draw_error_logged {
+                            self.draw_error_logged = true;
+                            curia::warn!("ghost border draw refused", { error: format!("{error:?}") });
+                        }
+                    }
+                }
+            }
+        }
         if stale {
             // the loader dropped the meshes (a device reset or a graphics mode switch): core builds them again
             curia::info!("ghost meshes stale, built again", {});
             self.slots.iter_mut().for_each(|slot| *slot = None);
+            self.slot_border_quads.iter_mut().for_each(GhostBorder::release);
+            self.free_merged(None);
             self.group.clear();
             self.world_reset = true;
         }
         self.meshes_drawn = drawn;
+        self.border_meshes_drawn = border_drawn;
         Self::micros(start)
+    }
+
+    // the world block of the draw's padded grid corner 0, 0, 0
+    fn base(draw: &GhostDraw) -> [i32; 3] {
+        std::array::from_fn(|axis| draw.origin[axis] + draw.offset[axis] - 1)
+    }
+
+    // whether the draw is a full-size slot that holds border quads
+    fn lists_border(&self, draw: &GhostDraw) -> bool {
+        (draw.scale - 1.0).abs() <= f32::EPSILON
+            && self.slot_border_quads.get(draw.slot as usize).is_some_and(|quads| !quads.is_empty())
+    }
+
+    // builds the merged border meshes again when a slot's border quads or the listed border slots changed since the
+    // last build. A frame where nothing changed only walks the draw list against the last list, to the first
+    // difference
+    fn update_merged(&mut self, take: &GhostTake, canvas: &WorldCanvas<'_>) {
+        let mut listed = 0;
+        let mut first = [0; 3];
+        if !self.merged_dirty {
+            for draw in take.draws() {
+                if !self.lists_border(draw) {
+                    continue;
+                }
+                let base = Self::base(draw);
+                if listed == 0 {
+                    first = base;
+                }
+                let relative = std::array::from_fn(|axis| base[axis] - first[axis]);
+                if self.merged_listed.get(listed) != Some(&(draw.slot, relative)) {
+                    self.merged_dirty = true;
+                    break;
+                }
+                listed += 1;
+            }
+        }
+        if !self.merged_dirty && listed != self.merged_listed.len() {
+            self.merged_dirty = true;
+        }
+        if !self.merged_dirty {
+            // every listed draw moved together, if at all: the set moves with them
+            self.merged_anchor = first;
+            return;
+        }
+        self.free_merged(Some(canvas));
+        self.merged_dirty = false;
+        self.merged_listed.clear();
+        let mut first = None;
+        for draw in take.draws() {
+            if self.lists_border(draw) {
+                let base = Self::base(draw);
+                let first = *first.get_or_insert(base);
+                self.merged_listed.push((draw.slot, std::array::from_fn(|axis| base[axis] - first[axis])));
+            }
+        }
+        let Self { merge, colour_quads, slot_border_quads, .. } = self;
+        let parts = take.draws().iter().filter_map(|draw| {
+            if (draw.scale - 1.0).abs() > f32::EPSILON {
+                return None;
+            }
+            let quads = slot_border_quads.get(draw.slot as usize)?;
+            Some((Self::base(draw), quads.as_slice()))
+        });
+        let Some(anchor) = merge.merge_with(parts, colour_quads, |quad| CellStateMap::quad(&quad)) else { return };
+        self.merged_anchor = anchor;
+        let mut refused = None;
+        for (index, chunk) in GhostBorderMerge::mesh_chunks(&self.colour_quads).enumerate() {
+            match canvas.build(chunk, MeshStyle::OVERLAY) {
+                Ok(mesh) => self.merged[index] = Some(mesh),
+                Err(error) => {
+                    refused = Some(error);
+                    break;
+                }
+            }
+        }
+        if let Some(error) = refused {
+            // a set never keeps half an outline
+            self.free_merged(Some(canvas));
+            self.merged_dirty = false;
+            if !self.border_error_logged {
+                self.border_error_logged = true;
+                curia::warn!("ghost border build refused", { error: format!("{error:?}") });
+            }
+        }
     }
 
     // the full-size slots of the first `count` entries of `order` that hold block-entity cells, in that order; a
@@ -726,7 +1014,7 @@ impl GhostRenderer {
                 break;
             }
             let slot = draw.slot as usize;
-            let has_mesh = self.slots.get(slot).is_some_and(Option::is_some);
+            let has_mesh = self.slots.get(slot).is_some_and(Option::is_some) || self.lists_border(draw);
             let has_entities = self.entity_cells.get(slot).is_some_and(|cells| !cells.is_empty());
             if !has_mesh && !has_entities {
                 continue;

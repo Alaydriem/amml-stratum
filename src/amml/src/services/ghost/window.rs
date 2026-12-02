@@ -3,6 +3,8 @@
 pub struct GhostWindow {
     // Frames the ghost renderer took and reported, with or without a mesh to draw.
     pub frames: u64,
+    // Merged border meshes among the meshes drawn.
+    pub border_meshes_drawn: u64,
     pub meshes_drawn: u64,
     pub culled: u64,
     pub block_changes: u64,

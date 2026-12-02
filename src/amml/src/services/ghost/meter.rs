@@ -10,6 +10,7 @@ pub struct GhostMeter {
     draw_us_max: u64,
     frames: u64,
     meshes_drawn: u64,
+    border_meshes_drawn: u64,
     culled: u64,
     block_changes: u64,
     skipped_cells: u64,
@@ -28,6 +29,7 @@ impl GhostMeter {
         self.draw_us_max = self.draw_us_max.max(report.draw_us_max);
         self.frames += u64::from(report.draw_frames);
         self.meshes_drawn += u64::from(report.meshes_drawn);
+        self.border_meshes_drawn += u64::from(report.border_meshes_drawn);
         self.culled += u64::from(report.culled);
         self.skipped_cells += u64::from(report.skipped_cells);
         self.cells_built += u64::from(report.cells_built);
@@ -44,6 +46,7 @@ impl GhostMeter {
         let window = GhostWindow {
             frames: self.frames,
             meshes_drawn: self.meshes_drawn,
+            border_meshes_drawn: self.border_meshes_drawn,
             culled: self.culled,
             block_changes: self.block_changes,
             skipped_cells: self.skipped_cells,

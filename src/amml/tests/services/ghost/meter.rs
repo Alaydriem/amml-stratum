@@ -10,6 +10,7 @@ impl Reports {
         report.draw_us_max = draw_us;
         report.draw_frames = 1;
         report.meshes_drawn = 3;
+        report.border_meshes_drawn = 1;
         report.culled = culled;
         report.cells_built = cells;
         report.skipped_cells = skipped;
@@ -30,6 +31,7 @@ fn a_window_sums_counts_and_keeps_the_slowest_frame() {
     let window = meter.take();
     assert_eq!(window.frames, 2);
     assert_eq!(window.meshes_drawn, 6);
+    assert_eq!(window.border_meshes_drawn, 2);
     assert_eq!(window.culled, 10);
     assert_eq!(window.cells_built, 30);
     assert_eq!(window.skipped_cells, 3);

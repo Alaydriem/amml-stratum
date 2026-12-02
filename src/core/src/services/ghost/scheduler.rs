@@ -69,6 +69,10 @@ pub struct GhostScheduler {
     undrawn_lead: usize,
     // The slot whose group is being built.
     building: Option<u32>,
+    // Layer jobs ask for the missing block outline.
+    border: bool,
+    // Retries scheduled for unloaded chunks since the scheduler was made.
+    unloaded_retries: u64,
 }
 
 impl GhostScheduler {
@@ -83,6 +87,16 @@ impl GhostScheduler {
 
     // Plans a job may stay without a report before it is handed out again.
     pub const PENDING_PLANS: u32 = 8;
+
+    // Plans a slot waits after its first build that saw an unloaded chunk before it builds again. The
+    // wait doubles with each such build after it (20, 40, 80, 160, 320, 640 plans), so a part whose
+    // chunks never load costs `UNLOADED_RETRIES` builds over about 1,260 plans, and a part whose
+    // chunks arrive later than that keeps its state until a block change or another invalidation.
+    pub const UNLOADED_RETRY_TICKS: u32 = 20;
+
+    // Most builds in a row a slot repeats for an unloaded chunk. A block change, a layer change or
+    // another invalidation starts the count and the wait again.
+    pub const UNLOADED_RETRIES: u32 = 6;
 
     pub fn new(config: &GhostConfig) -> Self {
         let budget_bytes = config.mesh_budget_bytes();
@@ -109,6 +123,8 @@ impl GhostScheduler {
             change: 0,
             undrawn_lead: 0,
             building: None,
+            border: false,
+            unloaded_retries: 0,
         };
         scheduler.reset();
         scheduler
@@ -123,6 +139,11 @@ impl GhostScheduler {
         self.used_bytes
     }
 
+    // Retries scheduled for unloaded chunks, a total that a new generation does not reset.
+    pub fn unloaded_retries(&self) -> u64 {
+        self.unloaded_retries
+    }
+
     pub fn live_slots(&self) -> u32 {
         self.capacity - self.free.len() as u32
     }
@@ -135,6 +156,18 @@ impl GhostScheduler {
     // A new frame allowance, for the next plan on.
     pub fn set_cells_per_frame(&mut self, cells_per_frame: u32) {
         self.cells_per_frame = cells_per_frame;
+    }
+
+    // Layer jobs from the next plan on ask for the missing block outline, or stop asking. A change drops the
+    // carried job, which was filled with the old value.
+    pub fn set_border(&mut self, on: bool) {
+        if self.border == on {
+            return;
+        }
+        self.border = on;
+        if let Some(job) = self.carry.take() {
+            self.spare.push(job);
+        }
     }
 
     // The first `count` keys of each later `wanted` list keep their slots and jobs but get no draw.
@@ -177,6 +210,7 @@ impl GhostScheduler {
                 continue;
             };
             let slot = &mut self.slots[id as usize];
+            slot.forget_retries();
             match slot.state {
                 SlotState::Built => slot.state = SlotState::Stale,
                 SlotState::Pending => slot.dirty = true,
@@ -191,6 +225,7 @@ impl GhostScheduler {
             if slot.retired {
                 continue;
             }
+            slot.forget_retries();
             match slot.state {
                 SlotState::Built => slot.state = SlotState::Stale,
                 SlotState::Pending => slot.dirty = true,
@@ -401,6 +436,12 @@ impl GhostScheduler {
                 self.used_bytes = self.used_bytes - slot.bytes + built.bytes;
                 slot.bytes = built.bytes;
                 slot.state = if slot.dirty { SlotState::Stale } else { SlotState::Built };
+                slot.retry_from = None;
+                if !built.world_loaded && !slot.dirty && slot.unloaded_retries < Self::UNLOADED_RETRIES {
+                    slot.unloaded_retries += 1;
+                    slot.retry_from = Some(self.plans);
+                    self.unloaded_retries += 1;
+                }
                 slot.dirty = false;
             } else {
                 if let Some(key) = slot.key
@@ -533,6 +574,7 @@ impl GhostScheduler {
                         match slot.state {
                             SlotState::Stale => true,
                             SlotState::Pending if expired => true,
+                            SlotState::Built if slot.retry_due(self.plans, Self::UNLOADED_RETRY_TICKS) => true,
                             _ => continue,
                         }
                     }
@@ -565,7 +607,7 @@ impl GhostScheduler {
                     match members.get(step.0 as usize) {
                         Some(member) => GhostSections::fill_member_job(build, *member, &mut fresh),
                         None if group => GhostSections::fill_finish_job(build, *key, &mut fresh),
-                        None => GhostSections::fill_job(build, *key, &mut fresh),
+                        None => GhostSections::fill_job(build, *key, self.border, &mut fresh),
                     }
                     fresh.key = *key;
                     fresh
@@ -604,6 +646,7 @@ impl GhostScheduler {
             slot.state = SlotState::Pending;
             slot.origin = job.origin;
             slot.dirty = false;
+            slot.retry_from = None;
             slot.serial = self.next_serial;
             slot.issued_at = self.plans;
             self.by_key.insert(*key, id);

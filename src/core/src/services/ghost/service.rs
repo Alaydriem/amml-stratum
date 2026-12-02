@@ -30,6 +30,8 @@ use crate::structs::structure::Structure;
 // `BLOCK_CHANGE_CAPACITY * KEYS_PER_POSITION` keys, sorted and deduplicated before use.
 pub struct GhostService {
     config: GhostConfig,
+    // The game side can draw the missing block outline.
+    border_available: bool,
     scheduler: GhostScheduler,
     // The generation of the next build or world; it moves on every build change and world change.
     revision: u64,
@@ -125,6 +127,7 @@ impl GhostService {
         Self {
             scheduler: GhostScheduler::new(&config),
             config,
+            border_available: false,
             revision: 0,
             world: None,
             world_epoch: 0,
@@ -183,7 +186,13 @@ impl GhostService {
         }
         let rescan = config.cells_per_frame() != self.config.cells_per_frame();
         self.scheduler.set_cells_per_frame(config.cells_per_frame());
+        let now_on = config.border && self.border_available;
+        let border_changed =
+            self.border_on() != now_on || (now_on && self.config.border_look() != config.border_look());
         self.config = config;
+        if border_changed {
+            self.apply_border();
+        }
         if rescan && let Some(build) = self.build.as_ref() {
             if self.scan.is_some() && self.rescanned.is_none() {
                 self.occupied.clear();
@@ -193,6 +202,30 @@ impl GhostService {
             }
             self.scan = Some(SectionScan::new(build));
         }
+    }
+
+    // Tells the service whether the game side can draw the missing block outline. The outline needs this and the
+    // `border` setting.
+    pub fn set_border_available(&mut self, available: bool) {
+        if self.border_available == available {
+            return;
+        }
+        let changed = self.border_on() != (self.config.border && available);
+        self.border_available = available;
+        if changed {
+            self.apply_border();
+        }
+    }
+
+    fn border_on(&self) -> bool {
+        self.config.border && self.border_available
+    }
+
+    // Gives the scheduler the border setting and rebuilds the Layer slots, which hold the outline.
+    fn apply_border(&mut self) {
+        self.scheduler.set_border(self.border_on());
+        let keys: Vec<SectionKey> = self.wanted.iter().filter(|key| key.layer.is_some()).copied().collect();
+        self.scheduler.invalidate(&keys);
     }
 
     // True while a HUD key is down. A shifted build settles `MOVE_SETTLE_SECONDS` after the later of
@@ -335,6 +368,10 @@ impl GhostService {
         self.overflows
     }
 
+    pub fn unloaded_retries(&self) -> u64 {
+        self.scheduler.unloaded_retries()
+    }
+
     pub fn failed_slots(&self) -> u64 {
         self.failed_slots
     }
@@ -362,6 +399,7 @@ impl GhostService {
         self.track_world(status);
         frame.world_epoch = self.world_epoch;
         frame.in_world = self.world.is_some();
+        frame.border_look = self.config.border_look();
         self.shown = marker.is_some() && allowed;
         let Some(marker) = marker else {
             self.forget_source();

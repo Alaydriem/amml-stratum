@@ -178,10 +178,10 @@ fn bench_fill_job(c: &mut Criterion) {
     build.block_entities();
     let key = SectionKey { x: 0, y: 4, z: 0, layer: None, part: SectionPart::Whole };
     let mut job = GhostJob::new(key);
-    GhostSections::fill_job(&build, key, &mut job);
+    GhostSections::fill_job(&build, key, false, &mut job);
     assert_eq!(job.block_entities.len(), 2048, "one lead per pair");
     group.bench_function("fill_job_paired_chests_16x16x16", |b| {
-        b.iter(|| GhostSections::fill_job(black_box(&build), key, &mut job))
+        b.iter(|| GhostSections::fill_job(black_box(&build), key, false, &mut job))
     });
     group.finish();
 }

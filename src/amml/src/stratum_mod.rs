@@ -23,6 +23,12 @@ impl StratumMod {
     // whether this build runs the in-game gate
     pub const GATE: bool = cfg!(feature = "gate");
 
+    // the optional feature of `USES`, logged as on or off at enable
+    pub const BORDER_FEATURE: &'static str = "ghost_border";
+
+    // the second optional feature of `USES`, logged the same way
+    pub const CHUNKS_FEATURE: &'static str = "ghost_chunks";
+
     // the features of `USES`, each logged as on at enable: the loader enables the mod only when every row is served
     pub const FEATURES: [&'static str; 7] =
         ["core", "ghost", "block_changes", "block_entities", "easy_place", "picker", "build"];
@@ -59,6 +65,12 @@ impl AmmlMod for StratumMod {
             required area Area::RENDER_BLOCK_MESHER;
             required area Area::WORLD_BLOCK_STATES;
             required area Area::RENDER_WATER_TINT;
+        }
+        feature "ghost_border" {
+            optional area Area::RENDER_MESHER_CELL_STATES;
+        }
+        feature "ghost_chunks" {
+            optional area Area::WORLD_CHUNK_READ;
         }
         feature "block_changes" {
             required BlockChanged;
@@ -110,6 +122,10 @@ impl AmmlMod for StratumMod {
         for feature in Self::FEATURES {
             log.info("feature on", &[("name", feature)]);
         }
+        let border = if ctx.supports(Area::RENDER_MESHER_CELL_STATES) { "feature on" } else { "feature off" };
+        log.info(border, &[("name", Self::BORDER_FEATURE)]);
+        let chunks = if ctx.supports(Area::WORLD_CHUNK_READ) { "feature on" } else { "feature off" };
+        log.info(chunks, &[("name", Self::CHUNKS_FEATURE)]);
         if Self::GATE {
             log.info("gate on: the first world builds one stone mesh and two block entity ghosts", &[]);
         }

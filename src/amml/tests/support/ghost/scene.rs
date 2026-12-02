@@ -70,6 +70,7 @@ impl GhostScene {
                 generation: *generation,
                 bytes,
                 ok: true,
+                world_loaded: true,
             })
             .collect();
         session.handle().ghost().report(false, |report| Self::write(report, &built, false))
@@ -87,6 +88,7 @@ impl GhostScene {
         report.draw_frames = 0;
         report.draw_us_max = 0;
         report.meshes_drawn = 0;
+        report.border_meshes_drawn = 0;
         report.cells_built = 0;
         report.skipped_cells = 0;
         report.culled = 0;

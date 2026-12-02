@@ -20,6 +20,8 @@ pub struct GhostTelemetry {
     pub cut: bool,
     // Session total: jobs the shim reported as failed.
     pub failed_slots: u64,
+    // Session total: rebuilds scheduled because a chunk of a built part was not loaded.
+    pub unloaded_retries: u64,
     // Current: structures of the active build that could not be loaded.
     pub failed_loads: u32,
     // Session total: ticks in which more block changes arrived than the buffer holds.

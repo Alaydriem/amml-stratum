@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use super::{GhostBlockEntityTable, GhostDraw, GhostJob, GhostPalette};
+use super::{GhostBlockEntityTable, GhostBorderLook, GhostDraw, GhostJob, GhostPalette};
+use crate::config::GhostConfig;
 use crate::structs::marker::Rotation;
 
 // Everything the shim needs to render one frame of the ghost. Core refills one value in place.
@@ -32,6 +33,8 @@ pub struct GhostFrame {
     pub rotation: Rotation,
     // A wanted section got no slot, or took the slot of a farther one.
     pub cut: bool,
+    // The colours, width and style of the border of the jobs that ask for one.
+    pub border_look: GhostBorderLook,
 }
 
 impl GhostFrame {
@@ -50,6 +53,7 @@ impl GhostFrame {
             opacity: 1.0,
             rotation: Rotation::R0,
             cut: false,
+            border_look: GhostConfig::default().border_look(),
         }
     }
 }

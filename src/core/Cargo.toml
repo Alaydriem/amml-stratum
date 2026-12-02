@@ -48,3 +48,7 @@ harness = false
 [[bench]]
 name = "build_order"
 harness = false
+
+[[bench]]
+name = "ghost_border"
+harness = false

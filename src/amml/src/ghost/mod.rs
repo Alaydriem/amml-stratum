@@ -4,12 +4,16 @@
 
 pub mod actor;
 pub mod block_resolver;
+pub mod cell_state_map;
+pub mod chunk_load_reader;
 pub mod group_tracker;
 pub mod renderer;
 pub mod skull_pose_map;
 
 pub use actor::{BlockActorCell, BlockActorIndex, BlockActorKey, BlockActorPool};
 pub use block_resolver::BlockResolver;
+pub use cell_state_map::CellStateMap;
+pub use chunk_load_reader::ChunkLoadReader;
 pub use group_tracker::GroupTracker;
 pub use renderer::GhostRenderer;
 pub use skull_pose_map::SkullPoseMap;

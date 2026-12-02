@@ -1,5 +1,7 @@
 pub mod block_entity;
+pub mod border;
 pub mod build;
+pub mod cell_state;
 pub mod chest;
 pub mod draw;
 pub mod frame;
@@ -20,7 +22,11 @@ pub mod turn;
 pub mod view;
 
 pub use block_entity::{GhostBlockEntity, GhostBlockEntityTable};
+pub use border::{
+    GhostBorderColours, GhostBorderLook, GhostBorderPalette, GhostBorderQuad, GhostBorderStyle, GhostBorderWidth,
+};
 pub use build::GhostBuild;
+pub use cell_state::GhostCellState;
 pub use chest::{ChestPair, ChestPairNbt, ChestRole};
 pub use draw::GhostDraw;
 pub use frame::GhostFrame;

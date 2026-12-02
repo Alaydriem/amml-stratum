@@ -119,7 +119,14 @@ fn the_target_at_the_default_config_is_not_cut() {
             let mut report = GhostReport::new();
             for job in &frame.jobs {
                 let bytes = TargetBuild::bytes(job);
-                report.built.push(SlotBuilt { slot: job.slot, serial: job.serial, generation: 1, bytes, ok: true });
+                report.built.push(SlotBuilt {
+                    slot: job.slot,
+                    serial: job.serial,
+                    generation: 1,
+                    bytes,
+                    ok: true,
+                    world_loaded: true,
+                });
             }
             scheduler.apply_report(&report);
         }

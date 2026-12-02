@@ -76,7 +76,11 @@ impl StratumRuntime {
             data_dir,
             core: Mutex::new(CoreState::new(link, shared, build)),
             ghost: Mutex::new(None),
-            renderer: Mutex::new(crate::ghost::GhostRenderer::new(ctx.supports(Area::RENDER_WATER_TINT))),
+            renderer: Mutex::new(crate::ghost::GhostRenderer::new(
+                ctx.supports(Area::RENDER_WATER_TINT),
+                ctx.supports(Area::RENDER_MESHER_CELL_STATES),
+                ctx.supports(Area::WORLD_CHUNK_READ),
+            )),
             block_changes: BlockChangeQueue::new(),
             driver: Mutex::new(UseDriver::new()),
             flags: UseFlags::new(),
@@ -180,7 +184,9 @@ impl StratumRuntime {
         match state {
             Some(LinkState::Connected) => {
                 let Some(link) = core.link.take() else { return };
-                let handle = StratumHandle::new(link, Arc::clone(&core.shared), &self.data_dir, self.ctx.input());
+                let border = self.ctx.supports(Area::RENDER_MESHER_CELL_STATES);
+                let handle =
+                    StratumHandle::new(link, Arc::clone(&core.shared), &self.data_dir, self.ctx.input(), border);
                 *self.ghost.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(handle.ghost()));
                 core.handle = Some(handle);
                 self.log.info("stratum linked", &[("data_dir", &self.data_dir.display().to_string())]);
@@ -354,7 +360,8 @@ impl StratumRuntime {
         }
         let Some(ghost) = self.ghost.lock().ok().and_then(|ghost| ghost.clone()) else { return };
         let Ok(mut renderer) = self.renderer.try_lock() else { return };
-        renderer.frame(event, at.epoch.0, &self.ctx.blocks(), &self.ctx.block_entities(), &ghost);
+        let client = at.client();
+        renderer.frame(event, at.epoch.0, &self.ctx.blocks(), &self.ctx.block_entities(), client.as_ref(), &ghost);
     }
 
     // `BlockEntityPass`: the gate's ghosts, then the ghost's block-entity cells

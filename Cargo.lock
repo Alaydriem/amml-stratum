@@ -96,13 +96,11 @@ dependencies = [
 
 [[package]]
 name = "amml-abi"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 
 [[package]]
 name = "amml-api"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 dependencies = [
  "amml-abi",
  "amml-runtime",
@@ -112,8 +110,7 @@ dependencies = [
 
 [[package]]
 name = "amml-data"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 dependencies = [
  "hcl-rs",
  "pelite",
@@ -123,8 +120,7 @@ dependencies = [
 
 [[package]]
 name = "amml-derive"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 dependencies = [
  "amml-data",
  "clap",
@@ -138,8 +134,7 @@ dependencies = [
 
 [[package]]
 name = "amml-i18n"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 dependencies = [
  "curia",
  "icu_locale_core",
@@ -152,8 +147,7 @@ dependencies = [
 
 [[package]]
 name = "amml-i18n-tool"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 dependencies = [
  "amml-i18n",
  "icu_locale_core",
@@ -165,8 +159,7 @@ dependencies = [
 
 [[package]]
 name = "amml-runtime"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 dependencies = [
  "amml-abi",
  "amml-data",
@@ -178,8 +171,7 @@ dependencies = [
 
 [[package]]
 name = "amml-ui"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 dependencies = [
  "amml-i18n",
  "curia",
@@ -188,8 +180,7 @@ dependencies = [
 
 [[package]]
 name = "amml-ui-rules"
-version = "26.63.8"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.63.8#2543926489819747570600eba343985e74b327ae"
+version = "26.65.1"
 
 [[package]]
 name = "android_log-sys"

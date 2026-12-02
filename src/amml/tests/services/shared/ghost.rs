@@ -264,7 +264,7 @@ fn a_full_report_queue_folds_into_the_newest_and_loses_no_entry() {
     for n in 1..=count {
         let queued = ghost.report(false, |report| {
             report.built.clear();
-            report.built.push(SlotBuilt { slot: n, serial: n, generation: 1, bytes: 20, ok: true });
+            report.built.push(SlotBuilt { slot: n, serial: n, generation: 1, bytes: 20, ok: true, world_loaded: true });
             report.draw_frames = 1;
             report.cells_built = 10;
             report.build_us = u64::from(n) * 100;
@@ -298,7 +298,14 @@ fn folded_entries_stay_within_the_slot_capacity() {
     for n in 0..(ReportQueue::CAPACITY as u32 + 10) {
         ghost.report(false, |report| {
             report.built.clear();
-            report.built.push(SlotBuilt { slot: n % Frames::CAPACITY, serial: n, generation: 1, bytes: 20, ok: true });
+            report.built.push(SlotBuilt {
+                slot: n % Frames::CAPACITY,
+                serial: n,
+                generation: 1,
+                bytes: 20,
+                ok: true,
+                world_loaded: true,
+            });
         });
     }
 
@@ -390,7 +397,7 @@ fn a_world_reset_survives_a_busy_queue() {
 fn entries_cut_by_a_fold_are_counted_as_dropped() {
     let ghost = SharedGhost::new();
     ghost.publish(&Frames::frame(1));
-    let entry = |slot| SlotBuilt { slot, serial: 1, generation: 1, bytes: 20, ok: true };
+    let entry = |slot| SlotBuilt { slot, serial: 1, generation: 1, bytes: 20, ok: true, world_loaded: true };
     for _ in 0..ReportQueue::CAPACITY {
         ghost.report(false, |report| {
             report.built.clear();

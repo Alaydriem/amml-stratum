@@ -3,7 +3,7 @@ use std::sync::Arc;
 use stratum_core::services::{GhostSections, NbtReader, NbtWriter};
 use stratum_core::structs::ghost::{
     ChestPair, GhostBlockEntity, GhostBlockEntityTable, GhostBuild, GhostDraw, GhostJob, GhostJobMode, GhostPalette,
-    GhostPiece, GhostView, SectionKey, SectionPart,
+    GhostPiece, GhostView, MiniatureGroups, SectionKey, SectionPart,
 };
 use stratum_core::structs::marker::Rotation;
 use stratum_core::structs::nbt::{NbtLimits, NbtTag};
@@ -22,7 +22,7 @@ fn negative_coordinates_floor_into_the_lower_section() {
 
     assert_eq!(out, [SectionAssert::whole(-1, -1, -2)]);
     let mut job = GhostJob::new(out[0]);
-    GhostSections::fill_job(&build, out[0], &mut job);
+    GhostSections::fill_job(&build, out[0], false, &mut job);
     assert_eq!(job.origin, [-16, -16, -32]);
     assert_eq!(job.dims, [16, 16, 16]);
 }
@@ -114,7 +114,7 @@ fn half_job_padding_holds_the_other_half() {
 
     let lower_key = SectionAssert::key(0, 0, 0, None, SectionPart::Lower);
     let mut lower = GhostJob::new(lower_key);
-    GhostSections::fill_job(&build, lower_key, &mut lower);
+    GhostSections::fill_job(&build, lower_key, false, &mut lower);
     assert_eq!(lower.dims, [16, 8, 16]);
     assert_eq!(lower.cells.len(), 18 * 10 * 18);
     assert_eq!(lower.cells[SectionAssert::at(dims, 6, 8, 6)], 0);
@@ -123,7 +123,7 @@ fn half_job_padding_holds_the_other_half() {
 
     let upper_key = SectionAssert::key(0, 0, 0, None, SectionPart::Upper);
     let mut upper = GhostJob::new(upper_key);
-    GhostSections::fill_job(&build, upper_key, &mut upper);
+    GhostSections::fill_job(&build, upper_key, false, &mut upper);
     assert_eq!(upper.origin, [0, 8, 0]);
     assert_eq!(upper.cells[SectionAssert::at(dims, 6, 0, 6)], 0);
     assert_eq!(upper.cells[SectionAssert::at(dims, 4, 1, 3)], 0);
@@ -202,7 +202,7 @@ fn job_grid_includes_neighbours_from_adjacent_sections() {
     let section = SectionAssert::whole(0, 0, 0);
     let mut job = GhostJob::new(section);
 
-    GhostSections::fill_job(&build, section, &mut job);
+    GhostSections::fill_job(&build, section, false, &mut job);
 
     assert_eq!(job.cells.len(), 18 * 18 * 18);
     assert_eq!(job.cells[SectionAssert::at([16, 16, 16], 16, 1, 1)], 0);
@@ -216,7 +216,7 @@ fn layer_job_leaves_rows_above_and_below_empty() {
     let layer = SectionAssert::key(0, 0, 0, Some(5), SectionPart::Whole);
     let mut job = GhostJob::new(layer);
 
-    GhostSections::fill_job(&build, layer, &mut job);
+    GhostSections::fill_job(&build, layer, false, &mut job);
 
     assert_eq!(job.origin, [0, 5, 0]);
     assert_eq!(job.dims, [16, 1, 16]);
@@ -241,7 +241,7 @@ fn fill_job_makes_replace_jobs_with_their_own_box() {
         job.group_serial = 9;
         job.group_index = 4;
         job.group_offset = [1, 2, 3];
-        GhostSections::fill_job(&build, key, &mut job);
+        GhostSections::fill_job(&build, key, false, &mut job);
 
         assert_eq!(job.mode, GhostJobMode::Replace);
         assert_eq!(job.slot_size, job.dims);
@@ -255,11 +255,11 @@ fn fill_job_reuses_the_buffer() {
     let first = SectionAssert::whole(0, 0, 0);
     let mut job = GhostJob::new(first);
 
-    GhostSections::fill_job(&build, first, &mut job);
+    GhostSections::fill_job(&build, first, false, &mut job);
     let capacity = job.cells.capacity();
     let pointer = job.cells.as_ptr();
     job.slot = 7;
-    GhostSections::fill_job(&build, SectionAssert::whole(1, 0, 0), &mut job);
+    GhostSections::fill_job(&build, SectionAssert::whole(1, 0, 0), false, &mut job);
 
     assert_eq!(job.cells.capacity(), capacity);
     assert_eq!(job.cells.as_ptr(), pointer);
@@ -306,7 +306,7 @@ fn marker_job_is_one_cell_at_world_min() {
     build.marker_block = build.palette.marker_id().unwrap();
     let mut job = GhostJob::new(GhostSections::MARKER_KEY);
 
-    GhostSections::fill_job(&build, GhostSections::MARKER_KEY, &mut job);
+    GhostSections::fill_job(&build, GhostSections::MARKER_KEY, false, &mut job);
 
     assert_eq!(job.dims, [1, 1, 1]);
     assert_eq!(job.cells.len(), 27);
@@ -327,7 +327,7 @@ fn member_and_finish_jobs_carry_the_group_frame() {
     let build = GhostFixture::blocks(&[([-20, -5, -33], [-1, 3, -1])]);
     let member = SectionAssert::key(-2, -1, -3, None, SectionPart::Upper);
     let mut plain = GhostJob::new(member);
-    GhostSections::fill_job(&build, member, &mut plain);
+    GhostSections::fill_job(&build, member, false, &mut plain);
     let mut job = GhostJob::new(member);
 
     GhostSections::fill_member_job(&build, member, &mut job);
@@ -416,7 +416,7 @@ fn a_chest_cell_becomes_a_block_entity_ghost_with_its_entry() {
     );
     let mut job = GhostJob::new(ActorBuilds::whole());
 
-    GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+    GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
 
     // neither half says it leads, so the half with the smaller coordinate does; the other draws nothing
     assert_eq!(job.block_entities, [GhostBlockEntity::new(ActorBuilds::padded(0), 0, Some(ChestPair::PlusX), None)]);
@@ -436,7 +436,7 @@ fn the_pair_nbt_is_removed_from_the_lead() {
     );
     let mut job = GhostJob::new(ActorBuilds::whole());
 
-    GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+    GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
 
     assert_eq!(job.block_entities.len(), 2);
     let (first, second) = (job.block_entities[0], job.block_entities[1]);
@@ -460,7 +460,7 @@ fn a_skull_cell_carries_its_pose_turned_with_the_ghost() {
         build.rotation = rotation;
         let mut job = GhostJob::new(ActorBuilds::whole());
 
-        GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+        GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
 
         let poses: Vec<(u8, f32)> = job
             .block_entities
@@ -477,7 +477,7 @@ fn a_block_actor_cell_without_nbt_has_no_entry() {
     let build = ActorBuilds::row(vec![ActorBuilds::block("bell", Vec::new())], Vec::new());
     let mut job = GhostJob::new(ActorBuilds::whole());
 
-    GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+    GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
 
     assert_eq!(job.block_entities, [GhostBlockEntity::new(ActorBuilds::padded(0), GhostBlockEntity::NONE, None, None)]);
 }
@@ -494,7 +494,7 @@ fn a_bed_foot_cell_is_not_a_block_entity_ghost() {
         let build = ActorBuilds::row(vec![bed(false), bed(true)], Vec::new());
         let mut job = GhostJob::new(ActorBuilds::whole());
 
-        GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+        GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
 
         let cells: Vec<u32> = job.block_entities.iter().map(|entity| entity.cell).collect();
         assert_eq!(cells, [ActorBuilds::padded(1)], "direction {quarters}");
@@ -505,13 +505,13 @@ fn a_bed_foot_cell_is_not_a_block_entity_ghost() {
 fn a_group_job_has_no_block_entities() {
     let build = ActorBuilds::row(vec![ActorBuilds::block("chest", Vec::new())], vec![(0, ActorBuilds::chest_nbt(0))]);
     let mut job = GhostJob::new(ActorBuilds::whole());
-    GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+    GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
     assert_eq!(job.block_entities.len(), 1);
 
     GhostSections::fill_member_job(&build, ActorBuilds::whole(), &mut job);
     assert!(job.block_entities.is_empty());
 
-    GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+    GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
     GhostSections::fill_finish_job(&build, ActorBuilds::whole(), &mut job);
     assert!(job.block_entities.is_empty());
 }
@@ -520,9 +520,9 @@ fn a_group_job_has_no_block_entities() {
 fn the_marker_job_has_no_block_entities() {
     let build = ActorBuilds::row(vec![ActorBuilds::block("chest", Vec::new())], Vec::new());
     let mut job = GhostJob::new(ActorBuilds::whole());
-    GhostSections::fill_job(&build, ActorBuilds::whole(), &mut job);
+    GhostSections::fill_job(&build, ActorBuilds::whole(), false, &mut job);
 
-    GhostSections::fill_job(&build, GhostSections::MARKER_KEY, &mut job);
+    GhostSections::fill_job(&build, GhostSections::MARKER_KEY, false, &mut job);
 
     assert!(job.block_entities.is_empty());
 }
@@ -536,10 +536,10 @@ fn a_chest_at_a_section_border_is_in_its_own_job_only() {
     let second = SectionKey { x: 1, ..first };
 
     let mut job = GhostJob::new(first);
-    GhostSections::fill_job(&build, first, &mut job);
+    GhostSections::fill_job(&build, first, false, &mut job);
     assert!(job.block_entities.is_empty());
 
-    GhostSections::fill_job(&build, second, &mut job);
+    GhostSections::fill_job(&build, second, false, &mut job);
     assert_eq!(job.block_entities, [GhostBlockEntity::new((18 + 1) * 18 + 1, 0, None, None)]);
 }
 
@@ -580,4 +580,65 @@ fn the_table_stops_at_its_bound_and_later_cells_have_no_id() {
     assert_eq!(table.entry(GhostBlockEntityTable::MAX_ENTRIES as u32), None);
     assert_eq!(build.block_entity_id(3, [per_piece - 1, 0, 0]), Some(GhostBlockEntityTable::MAX_ENTRIES as u32 - 1));
     assert_eq!(build.block_entity_id(4, [0, 0, 0]), None);
+}
+
+#[test]
+fn layer_job_gets_border_when_on() {
+    let build = GhostFixture::blocks(&[([3, 4, 3], [3, 6, 3])]);
+    let layer = SectionAssert::key(0, 0, 0, Some(5), SectionPart::Whole);
+    let mut job = GhostJob::new(layer);
+
+    GhostSections::fill_job(&build, layer, true, &mut job);
+
+    assert!(job.border);
+}
+
+#[test]
+fn layer_job_has_no_border_when_off() {
+    let build = GhostFixture::blocks(&[([3, 4, 3], [3, 6, 3])]);
+    let layer = SectionAssert::key(0, 0, 0, Some(5), SectionPart::Whole);
+    let mut job = GhostJob::new(layer);
+
+    GhostSections::fill_job(&build, layer, true, &mut job);
+    GhostSections::fill_job(&build, layer, false, &mut job);
+
+    assert!(!job.border);
+}
+
+#[test]
+fn whole_part_job_never_gets_border() {
+    let build = GhostFixture::blocks(&[([3, 4, 3], [3, 6, 3])]);
+    let section = SectionAssert::whole(0, 0, 0);
+    let mut job = GhostJob::new(section);
+
+    GhostSections::fill_job(&build, section, true, &mut job);
+
+    assert!(!job.border);
+}
+
+#[test]
+fn marker_job_never_gets_border() {
+    let mut build = GhostFixture::blocks(&[([5, 6, 7], [9, 9, 9])]);
+    build.marker_block = build.palette.marker_id().unwrap();
+    let mut job = GhostJob::new(GhostSections::MARKER_KEY);
+
+    GhostSections::fill_job(&build, GhostSections::MARKER_KEY, true, &mut job);
+
+    assert!(!job.border);
+}
+
+#[test]
+fn member_and_finish_jobs_never_get_border() {
+    let build = GhostFixture::blocks(&[([3, 4, 3], [3, 6, 3])]);
+    let layer = SectionAssert::key(0, 0, 0, Some(5), SectionPart::Whole);
+    let mut job = GhostJob::new(layer);
+    GhostSections::fill_job(&build, layer, true, &mut job);
+    assert!(job.border);
+
+    GhostSections::fill_member_job(&build, layer, &mut job);
+    assert!(!job.border);
+
+    GhostSections::fill_job(&build, layer, true, &mut job);
+    GhostSections::fill_finish_job(&build, MiniatureGroups::key(0), &mut job);
+    assert!(!job.border);
 }

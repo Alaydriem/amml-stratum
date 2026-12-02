@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use stratum_core::structs::ghost::{GhostBlockEntityTable, GhostDraw, GhostFrame, GhostJob};
+use stratum_core::config::GhostConfig;
+use stratum_core::structs::ghost::{GhostBlockEntityTable, GhostBorderLook, GhostDraw, GhostFrame, GhostJob};
 use stratum_core::structs::marker::Rotation;
 
 // The ghost frames the tick published since the render thread last took one, folded into one. A frame that is not
@@ -32,6 +33,7 @@ pub struct GhostOutbox {
     // The newest block entity table, latched with the palette.
     block_entities: Option<Arc<GhostBlockEntityTable>>,
     opacity: f32,
+    border_look: GhostBorderLook,
     rotation: Rotation,
     spare: Vec<GhostJob>,
     // Per slot: the serial of the latched job that still counts for it, so a later free or job drops an older one.
@@ -57,6 +59,7 @@ impl GhostOutbox {
             palette_ends: Vec::new(),
             block_entities: None,
             opacity: 1.0,
+            border_look: GhostConfig::default().border_look(),
             rotation: Rotation::R0,
             spare: Vec::new(),
             latest: Vec::new(),
@@ -91,6 +94,7 @@ impl GhostOutbox {
         self.world_epoch = frame.world_epoch;
         self.in_world = frame.in_world;
         self.opacity = frame.opacity;
+        self.border_look = frame.border_look;
         self.rotation = frame.rotation;
         self.draws.clear();
         self.draws.extend_from_slice(&frame.draws);
@@ -193,6 +197,10 @@ impl GhostOutbox {
 
     pub fn opacity(&self) -> f32 {
         self.opacity
+    }
+
+    pub fn border_look(&self) -> GhostBorderLook {
+        self.border_look
     }
 
     pub fn rotation(&self) -> Rotation {

@@ -9,4 +9,7 @@ pub struct SlotBuilt {
     // GPU bytes the mesh holds.
     pub bytes: u64,
     pub ok: bool,
+    // Every chunk the job's padded box touches was loaded when the mesh was built. False means the
+    // world cells the build compared against may have been unread.
+    pub world_loaded: bool,
 }

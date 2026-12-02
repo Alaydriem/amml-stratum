@@ -99,8 +99,17 @@ impl SchedulerHarness {
         self.report_matching(|_| true, ok, bytes);
     }
 
+    // Reports every job of the current frame back as built while a chunk of its part was not loaded.
+    pub fn report_jobs_unloaded(&mut self, bytes: u64) {
+        self.report_world(|_| true, true, false, bytes);
+    }
+
     // Reports the jobs of the current frame that `keep` accepts back with `bytes` each.
     pub fn report_matching(&mut self, keep: impl Fn(&GhostJob) -> bool, ok: bool, bytes: u64) {
+        self.report_world(keep, ok, true, bytes);
+    }
+
+    fn report_world(&mut self, keep: impl Fn(&GhostJob) -> bool, ok: bool, world_loaded: bool, bytes: u64) {
         let mut report = GhostReport::new();
         for job in self.frame.jobs.iter().filter(|job| keep(job)) {
             report.built.push(SlotBuilt {
@@ -109,6 +118,7 @@ impl SchedulerHarness {
                 generation: self.frame.generation,
                 bytes,
                 ok,
+                world_loaded,
             });
         }
         self.scheduler.apply_report(&report);

@@ -30,7 +30,7 @@ impl CoreSession {
         let FakeConnection { link, game } =
             FakeTable::link_with(ManagerSession::DESCRIPTOR, FrameRouter::new(Arc::clone(&shared)));
         let input = FakeTable::ctx_of(&game, ManagerSession::DESCRIPTOR).input();
-        let handle = StratumHandle::new(link, shared, data.path(), input);
+        let handle = StratumHandle::new(link, shared, data.path(), input, false);
         Self { handle: Some(handle), data, game }
     }
 

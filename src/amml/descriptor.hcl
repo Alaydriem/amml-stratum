@@ -207,6 +207,65 @@ section "ghost" {
     apply   = "Live"
   }
 
+  field "ghost.border" {
+    label   = "Missing block border"
+    help    = "Outlines the cells of the shown layer that still need a block"
+    kind    = "bool"
+    default = false
+    apply   = "Live"
+  }
+
+  field "ghost.border_palette" {
+    label   = "Border colours"
+    help    = "Light suits dark scenes, dark suits bright scenes such as Vibrant Visuals"
+    kind    = { enum = { options = [
+      { value = "light", label = "Light" },
+      { value = "dark", label = "Dark" },
+      { value = "custom", label = "Custom (the two colours below)" },
+    ] } }
+    default = "light"
+    apply   = "Live"
+  }
+
+  field "ghost.border_empty_colour" {
+    label   = "Empty cell colour"
+    help    = "The outline of a cell with no block; used when Border colours is Custom"
+    kind    = { color = { alpha = false, encoding = "FloatArray4" } }
+    default = [0.337, 0.706, 0.914, 1.0]
+    apply   = "Live"
+  }
+
+  field "ghost.border_wrong_colour" {
+    label   = "Wrong block colour"
+    help    = "The outline and cross of a cell with the wrong block; used when Border colours is Custom"
+    kind    = { color = { alpha = false, encoding = "FloatArray4" } }
+    default = [0.902, 0.624, 0.0, 1.0]
+    apply   = "Live"
+  }
+
+  field "ghost.border_style" {
+    label   = "Border style"
+    help    = "Outlined adds a dark edge so the border shows on bright scenes"
+    kind    = { enum = { options = [
+      { value = "plain", label = "Plain" },
+      { value = "outlined", label = "Outlined (dark edge)" },
+    ] } }
+    default = "plain"
+    apply   = "Live"
+  }
+
+  field "ghost.border_width" {
+    label   = "Border width"
+    help    = "How wide each border line is"
+    kind    = { enum = { options = [
+      { value = "thin", label = "Thin" },
+      { value = "medium", label = "Medium" },
+      { value = "thick", label = "Thick" },
+    ] } }
+    default = "thin"
+    apply   = "Live"
+  }
+
   field "ghost.draw_distance" {
     label   = "Draw distance (chunks)"
     help    = "0 uses the game's render distance"

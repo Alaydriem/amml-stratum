@@ -550,6 +550,11 @@ impl StratumController {
         self.config.ghost = self.ghost.config().clone();
     }
 
+    // Whether the game side can draw the missing block outline. The outline needs this and the `ghost.border` setting.
+    pub fn set_ghost_border_available(&mut self, available: bool) {
+        self.ghost.set_border_available(available);
+    }
+
     // The world draw lease was taken back: the ghost frees every mesh slot on the next tick.
     pub fn ghost_revoked(&mut self) {
         self.ghost.drop_slots();
@@ -566,6 +571,7 @@ impl StratumController {
             cache_resident_bytes: self.cache.resident_bytes(),
             cut: self.ghost.cut(),
             failed_slots: self.ghost.failed_slots(),
+            unloaded_retries: self.ghost.unloaded_retries(),
             failed_loads: u32::try_from(self.ghost_failed.len()).unwrap_or(u32::MAX),
             block_change_overflows: self.ghost.block_change_overflows(),
             unknown_blocks: self.ghost.unknown_blocks(),

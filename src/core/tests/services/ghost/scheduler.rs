@@ -1,9 +1,10 @@
 use stratum_core::services::{GhostScheduler, GhostSections};
 use stratum_core::structs::ghost::{
-    GhostDraw, GhostJob, GhostJobMode, GhostReport, MiniatureGroups, SectionKey, SectionPart, SlotBuilt,
+    GhostBuild, GhostDraw, GhostJob, GhostJobMode, GhostReport, GhostView, MiniatureGroups, SectionKey, SectionPart,
+    SlotBuilt,
 };
 
-use crate::support::{GhostFixture, SchedulerHarness};
+use crate::support::{GhostFixture, SchedulerHarness, SectionAssert};
 
 #[test]
 fn jobs_follow_the_wanted_order_up_to_the_cell_budget() {
@@ -80,7 +81,14 @@ fn new_build_generation_clears_every_slot_and_drops_old_reports() {
     assert!(harness.frame.palette.is_some());
     assert_eq!(harness.frame.jobs.len(), 2);
     let mut stale = GhostReport::new();
-    stale.built.push(SlotBuilt { slot: 0, serial: old_serial, generation: old_generation, bytes: 1000, ok: true });
+    stale.built.push(SlotBuilt {
+        slot: 0,
+        serial: old_serial,
+        generation: old_generation,
+        bytes: 1000,
+        ok: true,
+        world_loaded: true,
+    });
     harness.scheduler.apply_report(&stale);
     harness.plan(&second, &wanted);
 
@@ -241,7 +249,14 @@ fn a_lost_job_is_handed_out_again() {
     assert_eq!(harness.scheduler.live_slots(), 1);
 
     let mut late = GhostReport::new();
-    late.built.push(SlotBuilt { slot: 0, serial: lost, generation: harness.frame.generation, bytes: 5000, ok: true });
+    late.built.push(SlotBuilt {
+        slot: 0,
+        serial: lost,
+        generation: harness.frame.generation,
+        bytes: 5000,
+        ok: true,
+        world_loaded: true,
+    });
     harness.scheduler.apply_report(&late);
     harness.plan(&build, &wanted);
     assert!(harness.frame.draws.is_empty());
@@ -254,6 +269,7 @@ fn a_lost_job_is_handed_out_again() {
         generation: harness.frame.generation,
         bytes: 1000,
         ok: true,
+        world_loaded: true,
     });
     harness.scheduler.apply_report(&real);
     harness.plan(&build, &wanted);
@@ -320,7 +336,14 @@ fn an_unwanted_pending_slot_is_freed_and_its_late_report_is_dropped() {
     assert_eq!(harness.job_keys(), wanted[1..]);
     assert_eq!(harness.frame.jobs[0].slot, 0);
     let mut late = GhostReport::new();
-    late.built.push(SlotBuilt { slot: 0, serial: lost, generation: harness.frame.generation, bytes: 5000, ok: true });
+    late.built.push(SlotBuilt {
+        slot: 0,
+        serial: lost,
+        generation: harness.frame.generation,
+        bytes: 5000,
+        ok: true,
+        world_loaded: true,
+    });
     harness.scheduler.apply_report(&late);
     harness.plan(&build, &wanted[1..]);
     assert!(harness.frame.draws.is_empty());
@@ -346,7 +369,7 @@ fn a_job_past_the_cell_budget_is_not_filled_again_next_plan() {
     harness.plan(&second, &wanted);
 
     let mut expected = GhostJob::new(wanted[1]);
-    GhostSections::fill_job(&first, wanted[1], &mut expected);
+    GhostSections::fill_job(&first, wanted[1], false, &mut expected);
     assert_eq!(harness.job_keys(), wanted[1..]);
     assert_eq!(harness.frame.jobs[0].cells, expected.cells);
 }
@@ -987,4 +1010,210 @@ fn fewer_groups_while_one_builds_release_its_slot_and_the_rest_still_finish() {
 
     assert_eq!(harness.frame.draws.len(), 2);
     assert_eq!(harness.scheduler.miniature_group_slots(&harness.groups), (2, 4, 200));
+}
+
+#[test]
+fn border_toggle_drops_carried_job() {
+    let build = GhostFixture::blocks(&[([0, 0, 0], [9, 0, 9]), ([16, 0, 0], [16, 0, 0])]);
+    let wanted = SectionAssert::wanted(&build, GhostView::Layer(0), [0, 0, 0], 100);
+    let mut harness = SchedulerHarness::new(64, 64);
+    harness.plan(&build, &wanted);
+    assert_eq!(harness.job_keys(), wanted[..1]);
+    assert!(harness.frame.jobs.iter().all(|job| !job.border));
+    harness.report_jobs(true, 1000);
+
+    harness.scheduler.set_border(true);
+    harness.plan(&build, &wanted);
+
+    assert_eq!(harness.job_keys(), wanted[1..]);
+    assert!(harness.frame.jobs[0].border);
+}
+
+#[test]
+fn planned_layer_job_carries_scheduler_border() {
+    let build = GhostFixture::blocks(&[([0, 0, 0], [3, 3, 3])]);
+    let layer = SectionAssert::wanted(&build, GhostView::Layer(1), [0, 0, 0], 100);
+    let whole = SectionAssert::wanted(&build, GhostView::Whole, [0, 0, 0], 100);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.scheduler.set_border(true);
+
+    harness.plan(&build, &layer);
+    assert!(!harness.frame.jobs.is_empty());
+    assert!(harness.frame.jobs.iter().all(|job| job.border));
+
+    let mut plain = SchedulerHarness::new(64, 600);
+    plain.scheduler.set_border(true);
+    plain.plan(&build, &whole);
+    assert!(!plain.frame.jobs.is_empty());
+    assert!(plain.frame.jobs.iter().all(|job| !job.border));
+}
+
+// Plans until one hands out a job; the number of plans it took, counting the one with the job.
+fn plans_until_job(harness: &mut SchedulerHarness, build: &GhostBuild, wanted: &[SectionKey]) -> u32 {
+    for plans in 1..=5000 {
+        harness.plan(build, wanted);
+        if !harness.frame.jobs.is_empty() {
+            return plans;
+        }
+    }
+    panic!("no job in 5000 plans");
+}
+
+// Plans until a job is handed out, at most as many as the longest wait; a no-op report follows when none came.
+fn plans_until_job_or_none(harness: &mut SchedulerHarness, build: &GhostBuild, wanted: &[SectionKey]) {
+    for _ in 0..GhostScheduler::UNLOADED_RETRY_TICKS << GhostScheduler::UNLOADED_RETRIES {
+        harness.plan(build, wanted);
+        if !harness.frame.jobs.is_empty() {
+            return;
+        }
+    }
+}
+
+#[test]
+fn a_part_built_beside_an_unloaded_chunk_is_built_again_after_the_wait_and_not_before() {
+    let build = SchedulerHarness::row(1);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    harness.report_jobs_unloaded(1000);
+
+    assert_eq!(plans_until_job(&mut harness, &build, &wanted), GhostScheduler::UNLOADED_RETRY_TICKS);
+
+    assert_eq!(harness.job_keys(), wanted);
+    assert_eq!(harness.frame.jobs[0].slot, 0);
+    assert_eq!(harness.scheduler.live_slots(), 1);
+}
+
+#[test]
+fn each_unloaded_retry_waits_twice_as_long_as_the_one_before() {
+    let build = SchedulerHarness::row(1);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    harness.report_jobs_unloaded(1000);
+
+    for retry in 0..GhostScheduler::UNLOADED_RETRIES {
+        let wait = GhostScheduler::UNLOADED_RETRY_TICKS << retry;
+        assert_eq!(plans_until_job(&mut harness, &build, &wanted), wait, "retry {retry}");
+        harness.report_jobs_unloaded(1000);
+    }
+}
+
+#[test]
+fn only_a_scheduled_retry_is_counted() {
+    let build = SchedulerHarness::row(1);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    harness.report_jobs(true, 1000);
+    assert_eq!(harness.scheduler.unloaded_retries(), 0);
+    harness.scheduler.invalidate(&wanted);
+    harness.plan(&build, &wanted);
+    harness.report_jobs_unloaded(1000);
+    assert_eq!(harness.scheduler.unloaded_retries(), 1);
+
+    for retry in 1..=GhostScheduler::UNLOADED_RETRIES + 2 {
+        plans_until_job_or_none(&mut harness, &build, &wanted);
+        harness.report_jobs_unloaded(1000);
+        assert_eq!(harness.scheduler.unloaded_retries(), u64::from((retry + 1).min(GhostScheduler::UNLOADED_RETRIES)));
+    }
+}
+
+#[test]
+fn a_part_stops_building_again_after_the_retry_limit_of_unloaded_builds() {
+    let build = SchedulerHarness::row(1);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    harness.report_jobs_unloaded(1000);
+    for _ in 0..GhostScheduler::UNLOADED_RETRIES {
+        plans_until_job(&mut harness, &build, &wanted);
+        harness.report_jobs_unloaded(1000);
+    }
+
+    for _ in 0..GhostScheduler::UNLOADED_RETRY_TICKS << GhostScheduler::UNLOADED_RETRIES {
+        harness.plan(&build, &wanted);
+        assert!(harness.frame.jobs.is_empty());
+    }
+
+    assert_eq!(harness.draw_slots(), [0]);
+}
+
+#[test]
+fn a_change_after_the_retry_limit_builds_the_part_and_starts_the_wait_again() {
+    let build = SchedulerHarness::row(1);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    harness.report_jobs_unloaded(1000);
+    for _ in 0..GhostScheduler::UNLOADED_RETRIES {
+        plans_until_job(&mut harness, &build, &wanted);
+        harness.report_jobs_unloaded(1000);
+    }
+
+    harness.scheduler.invalidate(&wanted);
+    harness.plan(&build, &wanted);
+    assert_eq!(harness.frame.jobs.len(), 1);
+    harness.report_jobs_unloaded(1000);
+
+    assert_eq!(plans_until_job(&mut harness, &build, &wanted), GhostScheduler::UNLOADED_RETRY_TICKS);
+}
+
+#[test]
+fn a_change_after_a_loaded_retry_starts_the_wait_again() {
+    let build = SchedulerHarness::row(1);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    harness.report_jobs_unloaded(1000);
+    for _ in 0..3 {
+        plans_until_job(&mut harness, &build, &wanted);
+        harness.report_jobs_unloaded(1000);
+    }
+    plans_until_job(&mut harness, &build, &wanted);
+    harness.report_jobs(true, 1000);
+    for _ in 0..GhostScheduler::UNLOADED_RETRY_TICKS << GhostScheduler::UNLOADED_RETRIES {
+        harness.plan(&build, &wanted);
+        assert!(harness.frame.jobs.is_empty());
+    }
+
+    harness.scheduler.invalidate(&wanted);
+    harness.plan(&build, &wanted);
+    harness.report_jobs_unloaded(1000);
+
+    assert_eq!(plans_until_job(&mut harness, &build, &wanted), GhostScheduler::UNLOADED_RETRY_TICKS);
+}
+
+#[test]
+fn a_slot_freed_and_reused_starts_with_no_retry_state() {
+    let build = SchedulerHarness::row(2);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted[..1]);
+    harness.report_jobs_unloaded(1000);
+    for _ in 0..3 {
+        plans_until_job(&mut harness, &build, &wanted[..1]);
+        harness.report_jobs_unloaded(1000);
+    }
+
+    harness.plan(&build, &wanted[1..]);
+    assert_eq!(harness.job_keys(), wanted[1..]);
+    assert_eq!(harness.frame.jobs[0].slot, 0);
+    harness.report_jobs_unloaded(1000);
+
+    assert_eq!(plans_until_job(&mut harness, &build, &wanted[1..]), GhostScheduler::UNLOADED_RETRY_TICKS);
+}
+
+#[test]
+fn a_part_built_with_every_chunk_loaded_is_never_built_again_by_ticking() {
+    let build = SchedulerHarness::row(1);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    harness.report_jobs(true, 1000);
+
+    for _ in 0..GhostScheduler::UNLOADED_RETRY_TICKS << GhostScheduler::UNLOADED_RETRIES {
+        harness.plan(&build, &wanted);
+        assert!(harness.frame.jobs.is_empty());
+    }
 }

@@ -21,8 +21,18 @@ fn the_checked_in_manifest_holds_the_uses_block_of_the_mod() {
 }
 
 #[test]
-fn every_row_of_the_uses_block_is_required() {
-    assert!(StratumMod::USES.rows().iter().all(|row| row.required != 0));
+fn only_the_cell_state_and_chunk_read_rows_of_the_uses_block_are_optional() {
+    let optional: Vec<_> = StratumMod::USES.rows().iter().filter(|row| row.required == 0).collect();
+
+    assert_eq!(optional.len(), 2);
+}
+
+#[test]
+fn enable_logs_the_border_feature_as_on_when_the_loader_serves_cell_states() {
+    let rig = StratumRig::new();
+
+    assert_eq!(rig.lines(&format!("info feature on name={}", StratumMod::BORDER_FEATURE)).len(), 1);
+    assert!(rig.lines(&format!("info feature off name={}", StratumMod::BORDER_FEATURE)).is_empty());
 }
 
 #[test]
@@ -30,7 +40,10 @@ fn enable_logs_one_feature_line_for_each_feature() {
     let rig = StratumRig::new();
 
     for feature in StratumMod::FEATURES {
-        assert_eq!(rig.lines(&format!("info feature on name={feature}")).len(), 1, "{feature}");
+        let lines = rig.lines(&format!("info feature on name={feature}"));
+        // `ghost` is also the start of the `ghost_border` line
+        let exact = lines.iter().filter(|line| line.ends_with(feature)).count();
+        assert_eq!(exact, 1, "{feature}");
     }
 }
 

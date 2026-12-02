@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use stratum_core::config::GhostConfig;
 use stratum_core::services::{GhostSections, GhostService, NbtWriter};
 use stratum_core::structs::ghost::{
-    GhostDraw, GhostFrame, GhostJob, GhostJobMode, GhostPalette, GhostReport, MiniatureGroups, SectionKey, SectionPart,
-    SlotBuilt,
+    GhostBorderPalette, GhostBorderStyle, GhostBorderWidth, GhostDraw, GhostFrame, GhostJob, GhostJobMode,
+    GhostPalette, GhostReport, MiniatureGroups, SectionKey, SectionPart, SlotBuilt,
 };
 use stratum_core::structs::library::{Library, StructureId};
 use stratum_core::structs::marker::{Marker, MarkerId, MarkerTarget, OpacityStep, Rotation, ViewMode};
@@ -202,6 +202,7 @@ impl Rig {
                 generation: self.frame.generation,
                 bytes: 64,
                 ok: true,
+                world_loaded: true,
             });
         }
         report
@@ -395,6 +396,7 @@ fn a_live_frame_allowance_change_keeps_the_built_slots_while_the_scan_runs() {
                 generation: rig.frame.generation,
                 bytes: 64,
                 ok: true,
+                world_loaded: true,
             });
         }
         rig.service.apply_report(&report);
@@ -1451,4 +1453,184 @@ fn a_structure_with_the_same_palette_and_new_nbt_sends_its_table() {
 
     let table = sent.expect("the edited structure's table reaches the frame");
     assert_eq!(table.entry(0), Some(shulker(3).as_slice()));
+}
+
+struct BorderRig;
+
+impl BorderRig {
+    fn config(border: bool) -> GhostConfig {
+        GhostConfig { miniature: false, border, ..GhostConfig::default() }
+    }
+
+    fn loaded() -> [(u64, Arc<Structure>); 1] {
+        [(7, GhostFixture::structure([2, 3, 2], &["stone"; 12]))]
+    }
+
+    // A rig that has built and answered every job of `marker`.
+    fn rested(config: GhostConfig, available: bool, marker: &Marker) -> Rig {
+        let mut rig = Rig::with_config(config);
+        rig.service.set_border_available(available);
+        rig.update(Some(marker), &[]);
+        rig.run_to_rest(marker, &Self::loaded());
+        rig
+    }
+
+    // The border flag of every full job of the first frame that has one.
+    fn first_borders(config: GhostConfig, available: bool, marker: &Marker) -> Vec<bool> {
+        let mut rig = Rig::with_config(config);
+        rig.service.set_border_available(available);
+        rig.update(Some(marker), &[]);
+        for _ in 0..50 {
+            rig.update(Some(marker), &Self::loaded());
+            if !rig.full_jobs().is_empty() {
+                return rig.full_jobs().iter().map(|job| job.border).collect();
+            }
+            rig.answer_jobs();
+        }
+        panic!("no full job was handed out");
+    }
+}
+
+#[test]
+fn border_needs_config_and_availability() {
+    let layer = Rig::layer_marker(1);
+
+    let both = BorderRig::first_borders(BorderRig::config(true), true, &layer);
+    let no_game = BorderRig::first_borders(BorderRig::config(true), false, &layer);
+    let no_config = BorderRig::first_borders(BorderRig::config(false), true, &layer);
+
+    assert!(!both.is_empty() && both.iter().all(|border| *border));
+    assert!(no_game.iter().all(|border| !*border));
+    assert!(no_config.iter().all(|border| !*border));
+}
+
+#[test]
+fn border_toggle_invalidates_only_layer_keys() {
+    let layer = Rig::layer_marker(1);
+    let whole = Rig::marker(1, Rotation::R0);
+    let mut on_layer = BorderRig::rested(BorderRig::config(false), true, &layer);
+    let mut on_whole = BorderRig::rested(BorderRig::config(false), true, &whole);
+
+    on_layer.service.reconfigure(BorderRig::config(true));
+    on_layer.update(Some(&layer), &BorderRig::loaded());
+    on_whole.service.reconfigure(BorderRig::config(true));
+    on_whole.update(Some(&whole), &BorderRig::loaded());
+
+    assert!(!on_layer.full_jobs().is_empty());
+    assert!(on_layer.full_jobs().iter().all(|job| job.border && job.key.layer.is_some()));
+    assert!(on_whole.frame.jobs.is_empty());
+}
+
+#[test]
+fn colour_change_rebuilds_layer_slots() {
+    let layer = Rig::layer_marker(1);
+    let mut rig = BorderRig::rested(BorderRig::config(true), true, &layer);
+    let red = GhostConfig {
+        border_palette: GhostBorderPalette::Custom,
+        border_wrong_colour: [1.0, 0.0, 0.0, 1.0],
+        ..BorderRig::config(true)
+    };
+
+    rig.service.reconfigure(red.clone());
+    rig.update(Some(&layer), &BorderRig::loaded());
+
+    assert!(!rig.full_jobs().is_empty());
+    assert!(rig.full_jobs().iter().all(|job| job.border));
+    assert_eq!(rig.frame.border_look, red.border_look());
+}
+
+#[test]
+fn look_change_rebuilds_layer_slots() {
+    let layer = Rig::layer_marker(1);
+    let whole = Rig::marker(1, Rotation::R0);
+    let base = BorderRig::config(true);
+    let changes = [
+        GhostConfig { border_style: GhostBorderStyle::Outlined, ..base.clone() },
+        GhostConfig { border_width: GhostBorderWidth::Thick, ..base.clone() },
+        GhostConfig { border_palette: GhostBorderPalette::Dark, ..base.clone() },
+    ];
+
+    for changed in changes {
+        let mut on_layer = BorderRig::rested(base.clone(), true, &layer);
+        let mut on_whole = BorderRig::rested(base.clone(), true, &whole);
+
+        on_layer.service.reconfigure(changed.clone());
+        on_layer.update(Some(&layer), &BorderRig::loaded());
+        on_whole.service.reconfigure(changed.clone());
+        on_whole.update(Some(&whole), &BorderRig::loaded());
+
+        assert!(!on_layer.full_jobs().is_empty());
+        assert!(on_layer.full_jobs().iter().all(|job| job.border && job.key.layer.is_some()));
+        assert_eq!(on_layer.frame.border_look, changed.border_look());
+        assert!(on_whole.frame.jobs.is_empty());
+    }
+}
+
+#[test]
+fn unchanged_config_rebuilds_nothing() {
+    let layer = Rig::layer_marker(1);
+    let mut rig = BorderRig::rested(BorderRig::config(true), true, &layer);
+
+    rig.service.reconfigure(BorderRig::config(true));
+    rig.service.set_border_available(true);
+    rig.update(Some(&layer), &BorderRig::loaded());
+
+    assert!(rig.frame.jobs.is_empty());
+}
+
+#[test]
+fn frame_carries_border_look() {
+    let layer = Rig::layer_marker(1);
+    let config = GhostConfig {
+        border_palette: GhostBorderPalette::Custom,
+        border_empty_colour: [0.0, 1.0, 0.0, 0.5],
+        border_style: GhostBorderStyle::Outlined,
+        ..BorderRig::config(true)
+    };
+    let mut rig = Rig::with_config(config.clone());
+
+    rig.update(Some(&layer), &[]);
+
+    assert_eq!(rig.frame.border_look, config.border_look());
+}
+
+#[test]
+fn block_change_rebuilds_layer_slot_with_border() {
+    let layer = Rig::layer_marker(1);
+    let mut rig = BorderRig::rested(BorderRig::config(true), true, &layer);
+
+    rig.service.block_changed([0, 65, 0]);
+    rig.update(Some(&layer), &BorderRig::loaded());
+
+    assert!(!rig.full_jobs().is_empty());
+    assert!(rig.full_jobs().iter().all(|job| job.border));
+}
+
+#[test]
+fn miniature_group_jobs_never_get_border() {
+    let layer = Rig::layer_marker(1);
+    let config = GhostConfig { miniature: true, border: true, ..GhostConfig::default() };
+    let loaded = [(7, GhostFixture::structure([20, 3, 1], &["stone"; 60]))];
+    let mut rig = Rig::with_config(config);
+    rig.service.set_border_available(true);
+    let mut group_jobs = 0;
+    let mut layer_jobs = 0;
+
+    rig.update(Some(&layer), &[]);
+    for _ in 0..100 {
+        rig.update(Some(&layer), &loaded);
+        for job in &rig.frame.jobs {
+            if job.key.layer.is_some() {
+                layer_jobs += 1;
+                assert!(job.border);
+            } else {
+                group_jobs += 1;
+                assert!(!job.border);
+            }
+        }
+        rig.answer_jobs();
+    }
+
+    assert!(group_jobs > 0);
+    assert!(layer_jobs > 0);
 }

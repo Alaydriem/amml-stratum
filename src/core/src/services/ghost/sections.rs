@@ -114,7 +114,10 @@ impl GhostSections {
     // costs up to 5832 lookups. Cells outside the build's box are skipped without a lookup.
     //
     // The marker part is one cell, `build.marker_block`.
-    pub fn fill_job(build: &GhostBuild, key: SectionKey, job: &mut GhostJob) {
+    //
+    // `border` asks for the missing block outline, which only a Layer key of a full part gets.
+    pub fn fill_job(build: &GhostBuild, key: SectionKey, border: bool, job: &mut GhostJob) {
+        job.border = border && key.layer.is_some() && key.part != SectionPart::Marker;
         job.mode = GhostJobMode::Replace;
         job.group_serial = 0;
         job.group_index = 0;
@@ -185,7 +188,7 @@ impl GhostSections {
     // by `group_offset` inside a slot box the size of the build. The group serial and index are
     // the scheduler's to set.
     pub fn fill_member_job(build: &GhostBuild, member: SectionKey, job: &mut GhostJob) {
-        Self::fill_job(build, member, job);
+        Self::fill_job(build, member, false, job);
         job.block_entities.clear();
         job.mode = GhostJobMode::Append;
         job.skip_matching = false;
@@ -198,6 +201,7 @@ impl GhostSections {
     pub fn fill_finish_job(build: &GhostBuild, key: SectionKey, job: &mut GhostJob) {
         job.key = key;
         job.mode = GhostJobMode::Finish;
+        job.border = false;
         job.group_serial = 0;
         job.group_index = 0;
         job.group_offset = [0; 3];

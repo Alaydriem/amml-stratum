@@ -19,6 +19,8 @@ pub struct GhostReport {
     pub draw_us_max: u64,
     // Meshes drawn over the frames this report covers, after culling.
     pub meshes_drawn: u32,
+    // Merged border meshes among them.
+    pub border_meshes_drawn: u32,
     // Cells the jobs of this report turned into geometry.
     pub cells_built: u32,
     // Cells the jobs of this report left out because the world already holds a block of the same name.
@@ -53,6 +55,7 @@ impl GhostReport {
         self.draw_frames = self.draw_frames.saturating_add(later.draw_frames);
         self.draw_us_max = self.draw_us_max.max(later.draw_us_max);
         self.meshes_drawn = self.meshes_drawn.saturating_add(later.meshes_drawn);
+        self.border_meshes_drawn = self.border_meshes_drawn.saturating_add(later.border_meshes_drawn);
         self.cells_built = self.cells_built.saturating_add(later.cells_built);
         self.skipped_cells = self.skipped_cells.saturating_add(later.skipped_cells);
         self.culled = self.culled.saturating_add(later.culled);
