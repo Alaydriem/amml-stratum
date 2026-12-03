@@ -118,16 +118,20 @@ impl GhostService {
     // The mini ghost is made for at most this fraction of the slot table in sections: one in `MINIATURE_SLOT_DIVISOR`.
     pub const MINIATURE_SLOT_DIVISOR: u32 = 4;
 
-    pub fn new(config: GhostConfig) -> Self {
-        Self::with_turn_worker(config, GhostTurnWorker::new())
+    // `border_available`: the game side can draw the missing block outline. The outline needs this and the `border`
+    // setting.
+    pub fn new(config: GhostConfig, border_available: bool) -> Self {
+        Self::with_turn_worker(config, GhostTurnWorker::new(), border_available)
     }
 
     // A worker without a thread turns builds on the caller's thread.
-    pub fn with_turn_worker(config: GhostConfig, turner: GhostTurnWorker) -> Self {
+    pub fn with_turn_worker(config: GhostConfig, turner: GhostTurnWorker, border_available: bool) -> Self {
+        let mut scheduler = GhostScheduler::new(&config);
+        scheduler.set_border(config.border && border_available);
         Self {
-            scheduler: GhostScheduler::new(&config),
+            scheduler,
             config,
-            border_available: false,
+            border_available,
             revision: 0,
             world: None,
             world_epoch: 0,
@@ -204,15 +208,14 @@ impl GhostService {
         }
     }
 
-    // Tells the service whether the game side can draw the missing block outline. The outline needs this and the
-    // `border` setting.
-    pub fn set_border_available(&mut self, available: bool) {
-        if self.border_available == available {
+    // The game side can no longer draw the outline: the Layer slots are built again without it.
+    fn border_lost(&mut self) {
+        if !self.border_available {
             return;
         }
-        let changed = self.border_on() != (self.config.border && available);
-        self.border_available = available;
-        if changed {
+        let was_on = self.border_on();
+        self.border_available = false;
+        if was_on {
             self.apply_border();
         }
     }
@@ -313,6 +316,9 @@ impl GhostService {
     // The shim's answers for the jobs it ran.
     pub fn apply_report(&mut self, report: &GhostReport) {
         self.scheduler.apply_report(report);
+        if report.border_lost {
+            self.border_lost();
+        }
         self.failed_slots += report.built.iter().filter(|built| !built.ok).count() as u64;
         if report.palette_resolved {
             self.unknown_blocks = u64::from(report.unknown_blocks);

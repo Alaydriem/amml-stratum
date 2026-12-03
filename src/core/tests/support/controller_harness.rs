@@ -21,7 +21,7 @@ impl ControllerHarness {
     }
 
     pub fn start(data: &Path) -> StratumController {
-        StratumController::new(data.to_path_buf(), StratumConfig::default())
+        StratumController::new(data.to_path_buf(), StratumConfig::default(), false)
     }
 
     pub fn inbox_file(data: &Path, name: &str, bytes: &[u8]) -> PathBuf {

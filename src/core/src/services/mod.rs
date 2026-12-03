@@ -31,8 +31,8 @@ pub use clear_planner::ClearPlanner;
 pub use command_text::CommandText;
 pub use easy_place_service::EasyPlaceService;
 pub use ghost::{
-    GhostAssembler, GhostBorder, GhostBorderMerge, GhostRay, GhostScheduler, GhostSections, GhostService,
-    GhostTurnWorker,
+    GhostAssembler, GhostBorder, GhostBorderListing, GhostBorderMerge, GhostRay, GhostScheduler, GhostSections,
+    GhostService, GhostTurnWorker,
 };
 pub use hud_input::HudInput;
 pub use import_worker::ImportWorker;

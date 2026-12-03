@@ -20,7 +20,7 @@ impl GhostScene {
     // A controller with `config`, one full stone structure of `size` imported, in world `W1` at time 1.0
     // with the marker "Home" placed at the player's feet (0, 64, 0) and active.
     pub fn start(data: &Path, config: StratumConfig, size: [i32; 3]) -> StratumController {
-        let mut controller = StratumController::new(data.to_path_buf(), config);
+        let mut controller = StratumController::new(data.to_path_buf(), config, false);
         let bytes = StructureFixture::full(size).bytes();
         let path = ControllerHarness::picked_file(data, "tower.mcstructure", &bytes);
         controller.files_picked(vec![path]);

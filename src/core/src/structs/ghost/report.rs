@@ -21,6 +21,14 @@ pub struct GhostReport {
     pub meshes_drawn: u32,
     // Merged border meshes among them.
     pub border_meshes_drawn: u32,
+    // Times the merged border meshes were built again over the frames this report covers.
+    pub border_rebuilds: u32,
+    // The slowest single build of the merged border meshes among them.
+    pub border_rebuild_us_max: u64,
+    // Current: border quads the last merge left out because the merged meshes were full.
+    pub border_quads_dropped: u32,
+    // The loader gives no cell states, so the shim can draw no border from now on.
+    pub border_lost: bool,
     // Cells the jobs of this report turned into geometry.
     pub cells_built: u32,
     // Cells the jobs of this report left out because the world already holds a block of the same name.
@@ -39,7 +47,7 @@ impl GhostReport {
 
     // Folds a later report into this one, so neither one's build answers are lost: the built entries
     // are appended up to `built_limit` in all, the counts add up, the slowest values are kept, and
-    // the newer palette counts replace the older. Returns how many built entries of `later` did
+    // the newer palette counts and dropped border quads replace the older. Returns how many built entries of `later` did
     // not fit.
     pub fn absorb(&mut self, later: &GhostReport, built_limit: usize) -> usize {
         let room = built_limit.saturating_sub(self.built.len());
@@ -56,6 +64,10 @@ impl GhostReport {
         self.draw_us_max = self.draw_us_max.max(later.draw_us_max);
         self.meshes_drawn = self.meshes_drawn.saturating_add(later.meshes_drawn);
         self.border_meshes_drawn = self.border_meshes_drawn.saturating_add(later.border_meshes_drawn);
+        self.border_rebuilds = self.border_rebuilds.saturating_add(later.border_rebuilds);
+        self.border_rebuild_us_max = self.border_rebuild_us_max.max(later.border_rebuild_us_max);
+        self.border_quads_dropped = later.border_quads_dropped;
+        self.border_lost |= later.border_lost;
         self.cells_built = self.cells_built.saturating_add(later.cells_built);
         self.skipped_cells = self.skipped_cells.saturating_add(later.skipped_cells);
         self.culled = self.culled.saturating_add(later.culled);

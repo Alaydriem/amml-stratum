@@ -255,7 +255,7 @@ fn a_full_marker_set_refuses_with_a_notice() {
     let data = tempfile::tempdir().unwrap();
     let mut config = StratumConfig::default();
     config.markers.max_per_world = 1;
-    let mut controller = StratumController::new(data.path().to_path_buf(), config);
+    let mut controller = StratumController::new(data.path().to_path_buf(), config, false);
     Scene::import(&mut controller, data.path(), "tower", &Scene::stone());
     controller.tick(&Frames::in_world("W1", 1.0));
     Scene::place(&mut controller, "First");
@@ -367,7 +367,7 @@ fn the_inbox_is_polled_on_its_interval() {
 #[test]
 fn a_refused_inbox_file_is_kept_and_its_stored_copy_removed() {
     let data = tempfile::tempdir().unwrap();
-    let mut controller = StratumController::new(data.path().to_path_buf(), ControllerHarness::config(1, 64));
+    let mut controller = StratumController::new(data.path().to_path_buf(), ControllerHarness::config(1, 64), false);
     let first = ControllerHarness::inbox_file(data.path(), "a.mcstructure", &Scene::stone());
     controller.tick(&Frames::main_menu(0.0));
     controller.tick(&Frames::main_menu(2.0));
@@ -421,7 +421,7 @@ fn inbox_files_met_by_a_full_queue_are_listed_again() {
     for number in 0..10 {
         ControllerHarness::inbox_file(data.path(), &format!("s{number}.mcstructure"), &Scene::stone());
     }
-    let mut controller = StratumController::new(data.path().to_path_buf(), ControllerHarness::config(100, 1));
+    let mut controller = StratumController::new(data.path().to_path_buf(), ControllerHarness::config(100, 1), false);
     controller.tick(&Frames::main_menu(0.0));
     // The queue holds one request and the result channel one result, and nothing is drained
     // during this tick, so most of the ten files are refused.
@@ -966,6 +966,7 @@ fn a_full_reader_queue_gives_a_busy_notice() {
         data.path().to_path_buf(),
         StratumConfig::default(),
         MaterialsWorker::without_thread(),
+        false,
     );
     Scene::import(&mut controller, data.path(), "tower", &Scene::stone());
     let id = controller.snapshot().unsorted[0].id;
@@ -1556,7 +1557,7 @@ fn picker_busy_spans_request_to_answer() {
 fn queue_full_pick_records_only_accepted_sources() {
     let data = tempfile::tempdir().unwrap();
     let files = tempfile::tempdir().unwrap();
-    let mut controller = StratumController::new(data.path().to_path_buf(), ControllerHarness::config(64, 1));
+    let mut controller = StratumController::new(data.path().to_path_buf(), ControllerHarness::config(64, 1), false);
     let names: Vec<String> = (0..40).map(|index| format!("s{index}")).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     controller.apply(LibraryAction::RequestFilePicker(None));

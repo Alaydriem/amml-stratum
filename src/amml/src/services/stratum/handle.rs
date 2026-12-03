@@ -43,8 +43,7 @@ impl StratumHandle {
         let config = session.config().unwrap_or_default();
         shared.meter().set_enabled(config.debug.telemetry);
         shared.reconfigure_preview(&config.preview);
-        let mut controller = StratumController::new(data_dir.to_path_buf(), config);
-        controller.set_ghost_border_available(border);
+        let controller = StratumController::new(data_dir.to_path_buf(), config, border);
         let ghost = SharedGhost::new_shared();
         let state = Mutex::new(HandleState::new(controller, session, Arc::clone(&shared), Arc::clone(&ghost)));
         Self { state, shared, ghost, is_poison_reported: AtomicBool::new(false) }

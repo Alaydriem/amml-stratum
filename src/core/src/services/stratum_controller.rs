@@ -145,14 +145,17 @@ impl StratumController {
     // The most `shutdown` waits for the writes and the store thread together.
     pub const SHUTDOWN_BUDGET: Duration = Duration::from_secs(5);
 
-    pub fn new(data_dir: PathBuf, config: StratumConfig) -> StratumController {
-        Self::with_materials_worker(data_dir, config, MaterialsWorker::new())
+    // `border_available`: the game side can draw the missing block outline. The outline needs this and the
+    // `ghost.border` setting.
+    pub fn new(data_dir: PathBuf, config: StratumConfig, border_available: bool) -> StratumController {
+        Self::with_materials_worker(data_dir, config, MaterialsWorker::new(), border_available)
     }
 
     pub fn with_materials_worker(
         data_dir: PathBuf,
         config: StratumConfig,
         materials_worker: MaterialsWorker,
+        border_available: bool,
     ) -> StratumController {
         let library_store = LibraryStore::new(data_dir.clone());
         let library_path = library_store.path();
@@ -224,7 +227,7 @@ impl StratumController {
             last_place: None,
             changed: false,
             library_changed: false,
-            ghost: GhostService::new(config.ghost.clone()),
+            ghost: GhostService::new(config.ghost.clone(), border_available),
             ghost_frame: GhostFrame::new(),
             ghost_tick: GhostTickMeter::new(),
             ghost_allowed: true,
@@ -548,11 +551,6 @@ impl StratumController {
     pub fn set_ghost_config(&mut self, config: GhostConfig) {
         self.ghost.reconfigure(config);
         self.config.ghost = self.ghost.config().clone();
-    }
-
-    // Whether the game side can draw the missing block outline. The outline needs this and the `ghost.border` setting.
-    pub fn set_ghost_border_available(&mut self, available: bool) {
-        self.ghost.set_border_available(available);
     }
 
     // The world draw lease was taken back: the ghost frees every mesh slot on the next tick.

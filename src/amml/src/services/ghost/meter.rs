@@ -11,6 +11,9 @@ pub struct GhostMeter {
     frames: u64,
     meshes_drawn: u64,
     border_meshes_drawn: u64,
+    border_rebuilds: u64,
+    border_rebuild_us_max: u64,
+    border_quads_dropped: u32,
     culled: u64,
     block_changes: u64,
     skipped_cells: u64,
@@ -30,6 +33,9 @@ impl GhostMeter {
         self.frames += u64::from(report.draw_frames);
         self.meshes_drawn += u64::from(report.meshes_drawn);
         self.border_meshes_drawn += u64::from(report.border_meshes_drawn);
+        self.border_rebuilds += u64::from(report.border_rebuilds);
+        self.border_rebuild_us_max = self.border_rebuild_us_max.max(report.border_rebuild_us_max);
+        self.border_quads_dropped = report.border_quads_dropped;
         self.culled += u64::from(report.culled);
         self.skipped_cells += u64::from(report.skipped_cells);
         self.cells_built += u64::from(report.cells_built);
@@ -47,6 +53,9 @@ impl GhostMeter {
             frames: self.frames,
             meshes_drawn: self.meshes_drawn,
             border_meshes_drawn: self.border_meshes_drawn,
+            border_rebuilds: self.border_rebuilds,
+            border_rebuild_max_us: self.border_rebuild_us_max,
+            border_quads_dropped: self.border_quads_dropped,
             culled: self.culled,
             block_changes: self.block_changes,
             skipped_cells: self.skipped_cells,

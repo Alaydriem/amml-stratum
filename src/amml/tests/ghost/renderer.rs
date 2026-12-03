@@ -338,6 +338,7 @@ fn not_available_turns_border_off_once() {
     assert!(calls.iter().any(|call| call == "mesher build cells=1 quads=6"), "{calls:?}");
     assert!(border_builds(&first).is_empty());
     assert!(!rig.renderer.lock().unwrap().border_on());
+    assert!(reports(&rig).iter().any(|report| report.border_lost));
     rig.ghost.publish(&RenderRig::border_frame(&["minecraft:stone"], true, 2));
     let second = canvas();
 
@@ -346,6 +347,43 @@ fn not_available_turns_border_off_once() {
     assert!(border_builds(&second).is_empty());
     assert!(!rig.renderer.lock().unwrap().border_on());
     assert_eq!(rig.renderer.lock().unwrap().meshes(), 1);
+    assert!(reports(&rig).iter().all(|report| !report.border_lost));
+}
+
+#[test]
+fn border_rebuild_is_reported_once_per_change() {
+    let rig = RenderRig::new();
+    rig.ghost.publish(&RenderRig::border_frame(&["minecraft:stone"], true, 1));
+    let first = canvas();
+    rig.render(&first);
+    let built: u32 = reports(&rig).iter().map(|report| report.border_rebuilds).sum();
+
+    let mut still = RenderRig::border_frame(&["minecraft:stone"], true, 1);
+    still.jobs.clear();
+    still.palette = None;
+    still.block_entities = None;
+    rig.ghost.publish(&still);
+    rig.render(&canvas());
+
+    assert_eq!(built, 1);
+    assert_eq!(reports(&rig).iter().map(|report| report.border_rebuilds).sum::<u32>(), 0);
+}
+
+#[test]
+fn merged_border_drawn_without_offset_without_camera() {
+    let rig = RenderRig::new();
+    rig.ghost.publish(&RenderRig::border_frame(&["minecraft:stone"], true, 1));
+    let blind = FakeCanvas { camera_position: None, ..FakeCanvas::default() };
+
+    rig.render(&blind);
+
+    let calls = blind.calls.borrow();
+    let last = calls.iter().rev().find(|call| call.starts_with("draw ")).unwrap();
+    let parts: Vec<_> = last.split_whitespace().collect();
+    for part in &parts[2..5] {
+        let at = part.parse::<f32>().unwrap();
+        assert_eq!(at, at.round(), "{last}");
+    }
 }
 
 #[test]
@@ -556,7 +594,8 @@ fn moved_draws_move_merged_border_without_rebuild() {
         let calls = canvas.calls.borrow();
         let call = calls.iter().rev().find(|call| call.starts_with("draw ")).unwrap().clone();
         let parts: Vec<_> = call.split_whitespace().collect();
-        [parts[2].parse::<i32>().unwrap(), parts[3].parse::<i32>().unwrap(), parts[4].parse::<i32>().unwrap()]
+        // the border is drawn `GhostBorderMerge::SORT_NUDGE` toward the camera, so the block is the rounded position
+        [2, 3, 4].map(|part| parts[part].parse::<f32>().unwrap().round() as i32)
     };
     let before = last_draw(&canvas);
 

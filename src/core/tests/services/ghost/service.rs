@@ -36,8 +36,13 @@ impl Rig {
     }
 
     fn with_config(config: GhostConfig) -> Self {
+        Self::with_border(config, false)
+    }
+
+    // A rig whose game side can draw the missing block outline when `available`.
+    fn with_border(config: GhostConfig, available: bool) -> Self {
         Self {
-            service: GhostService::new(config),
+            service: GhostService::new(config, available),
             frame: GhostFrame::new(),
             library: Library::new(),
             time: 1.0,
@@ -1468,8 +1473,7 @@ impl BorderRig {
 
     // A rig that has built and answered every job of `marker`.
     fn rested(config: GhostConfig, available: bool, marker: &Marker) -> Rig {
-        let mut rig = Rig::with_config(config);
-        rig.service.set_border_available(available);
+        let mut rig = Rig::with_border(config, available);
         rig.update(Some(marker), &[]);
         rig.run_to_rest(marker, &Self::loaded());
         rig
@@ -1477,8 +1481,7 @@ impl BorderRig {
 
     // The border flag of every full job of the first frame that has one.
     fn first_borders(config: GhostConfig, available: bool, marker: &Marker) -> Vec<bool> {
-        let mut rig = Rig::with_config(config);
-        rig.service.set_border_available(available);
+        let mut rig = Rig::with_border(config, available);
         rig.update(Some(marker), &[]);
         for _ in 0..50 {
             rig.update(Some(marker), &Self::loaded());
@@ -1572,7 +1575,33 @@ fn unchanged_config_rebuilds_nothing() {
     let mut rig = BorderRig::rested(BorderRig::config(true), true, &layer);
 
     rig.service.reconfigure(BorderRig::config(true));
-    rig.service.set_border_available(true);
+    rig.update(Some(&layer), &BorderRig::loaded());
+
+    assert!(rig.frame.jobs.is_empty());
+}
+
+#[test]
+fn border_lost_rebuilds_layer_slots_without_border() {
+    let layer = Rig::layer_marker(1);
+    let mut rig = BorderRig::rested(BorderRig::config(true), true, &layer);
+    let lost = GhostReport { border_lost: true, ..GhostReport::new() };
+
+    rig.service.apply_report(&lost);
+    rig.update(Some(&layer), &BorderRig::loaded());
+
+    assert!(!rig.full_jobs().is_empty());
+    assert!(rig.full_jobs().iter().all(|job| !job.border && job.key.layer.is_some()));
+}
+
+#[test]
+fn border_lost_twice_rebuilds_once() {
+    let layer = Rig::layer_marker(1);
+    let mut rig = BorderRig::rested(BorderRig::config(true), true, &layer);
+    let lost = GhostReport { border_lost: true, ..GhostReport::new() };
+    rig.service.apply_report(&lost);
+    rig.run_to_rest(&layer, &BorderRig::loaded());
+
+    rig.service.apply_report(&lost);
     rig.update(Some(&layer), &BorderRig::loaded());
 
     assert!(rig.frame.jobs.is_empty());
@@ -1611,8 +1640,7 @@ fn miniature_group_jobs_never_get_border() {
     let layer = Rig::layer_marker(1);
     let config = GhostConfig { miniature: true, border: true, ..GhostConfig::default() };
     let loaded = [(7, GhostFixture::structure([20, 3, 1], &["stone"; 60]))];
-    let mut rig = Rig::with_config(config);
-    rig.service.set_border_available(true);
+    let mut rig = Rig::with_border(config, true);
     let mut group_jobs = 0;
     let mut layer_jobs = 0;
 

@@ -17,6 +17,27 @@ impl Reports {
         report.build_us = build_us;
         report
     }
+
+    fn border(rebuilds: u32, rebuild_us: u64, dropped: u32) -> GhostReport {
+        GhostReport {
+            border_rebuilds: rebuilds,
+            border_rebuild_us_max: rebuild_us,
+            border_quads_dropped: dropped,
+            ..GhostReport::new()
+        }
+    }
+}
+
+#[test]
+fn a_window_sums_border_rebuilds_and_keeps_the_latest_drop() {
+    let mut meter = GhostMeter::new();
+    meter.observe(&Reports::border(1, 800, 40));
+    meter.observe(&Reports::border(2, 300, 0));
+
+    let window = meter.take();
+    assert_eq!(window.border_rebuilds, 3);
+    assert_eq!(window.border_rebuild_max_us, 800);
+    assert_eq!(window.border_quads_dropped, 0);
 }
 
 #[test]

@@ -31,7 +31,7 @@ impl MoveScene {
     }
 
     fn start(data: &Path) -> StratumController {
-        let mut controller = StratumController::new(data.to_path_buf(), StratumConfig::default());
+        let mut controller = StratumController::new(data.to_path_buf(), StratumConfig::default(), false);
         let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/tint.mcstructure");
         let picked = data.join("tint.mcstructure");
         std::fs::copy(sample, &picked).expect("sample copies");

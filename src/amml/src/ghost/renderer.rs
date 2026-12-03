@@ -8,7 +8,7 @@ use amml_api::{
     MesherOptions, Transform, Vec3, WorldCanvas, WorldRenderedExt,
 };
 use stratum_core::config::GhostConfig;
-use stratum_core::services::{GhostBorder, GhostBorderMerge};
+use stratum_core::services::{GhostBorder, GhostBorderListing, GhostBorderMerge};
 use stratum_core::structs::ghost::{
     GhostBlockEntity, GhostBlockEntityTable, GhostBorderLook, GhostBorderQuad, GhostCellState, GhostDraw, GhostJob,
     GhostJobMode, SlotBuilt,
@@ -64,13 +64,12 @@ pub struct GhostRenderer {
     // the merged border meshes, and the world block their space starts at
     merged: [Option<MeshId>; GhostBorderMerge::MAX_MESHES],
     merged_anchor: [i32; 3],
-    // the merged meshes no longer match the slots' border quads or the listed set
-    merged_dirty: bool,
-    // the listed full-size slots that hold border quads, in draw order, as of the last merge, each with its base
-    // relative to the first one's
-    merged_listed: Vec<(u32, [i32; 3])>,
+    // when the merged meshes are built again
+    listing: GhostBorderListing,
     // the loader serves cell states, and the border is still wanted
     border: bool,
+    // the loader stopped serving cell states and no report has told core yet
+    border_lost: bool,
     // the loader serves chunk reads, so a built part can say whether its chunks were loaded
     chunk_load: bool,
     border_look: GhostBorderLook,
@@ -90,6 +89,11 @@ pub struct GhostRenderer {
     culled: u32,
     meshes_drawn: u32,
     border_meshes_drawn: u32,
+    // this frame's builds of the merged border meshes and the slowest one
+    border_rebuilds: u32,
+    border_rebuild_us: u64,
+    // border quads the last merge left out because the merged meshes were full
+    border_dropped: u32,
     // set on a join or when the loader dropped the meshes, cleared once a report has carried it
     world_reset: bool,
     palette_resolved: bool,
@@ -99,6 +103,7 @@ pub struct GhostRenderer {
     // a build or draw error was logged since the last join, so each kind is logged once per world
     build_error_logged: bool,
     border_error_logged: bool,
+    border_drop_logged: bool,
     chunk_load_logged: bool,
     draw_error_logged: bool,
     pool: BlockActorPool<BlockEntityGhost>,
@@ -141,9 +146,9 @@ impl GhostRenderer {
             merge: GhostBorderMerge::new(),
             merged: [None; GhostBorderMerge::MAX_MESHES],
             merged_anchor: [0; 3],
-            merged_dirty: false,
-            merged_listed: Vec::new(),
+            listing: GhostBorderListing::new(),
             border,
+            border_lost: false,
             chunk_load,
             border_look: GhostConfig::default().border_look(),
             outline: GhostBorder::new(),
@@ -159,6 +164,9 @@ impl GhostRenderer {
             culled: 0,
             meshes_drawn: 0,
             border_meshes_drawn: 0,
+            border_rebuilds: 0,
+            border_rebuild_us: 0,
+            border_dropped: 0,
             world_reset: false,
             palette_resolved: false,
             build_us: 0,
@@ -166,6 +174,7 @@ impl GhostRenderer {
             skipped_cells: 0,
             build_error_logged: false,
             border_error_logged: false,
+            border_drop_logged: false,
             chunk_load_logged: false,
             draw_error_logged: false,
             pool: BlockActorPool::new(),
@@ -218,6 +227,10 @@ impl GhostRenderer {
             build_us,
             meshes_drawn,
             border_meshes_drawn,
+            border_rebuilds,
+            border_rebuild_us,
+            border_dropped,
+            border_lost,
             cells_built,
             skipped_cells,
             culled,
@@ -235,6 +248,10 @@ impl GhostRenderer {
             report.draw_us_max = draw_us;
             report.meshes_drawn = *meshes_drawn;
             report.border_meshes_drawn = *border_meshes_drawn;
+            report.border_rebuilds = *border_rebuilds;
+            report.border_rebuild_us_max = *border_rebuild_us;
+            report.border_quads_dropped = *border_dropped;
+            report.border_lost = *border_lost;
             report.cells_built = *cells_built;
             report.skipped_cells = *skipped_cells;
             report.culled = *culled;
@@ -242,6 +259,7 @@ impl GhostRenderer {
         });
         if sent.is_some() {
             self.world_reset = false;
+            self.border_lost = false;
         }
     }
 
@@ -373,6 +391,7 @@ impl GhostRenderer {
         self.retry_frames = 0;
         self.build_error_logged = false;
         self.border_error_logged = false;
+        self.border_drop_logged = false;
         self.chunk_load_logged = false;
         self.draw_error_logged = false;
         curia::info!("ghost renderer joined the world", { usable: self.usable, epoch: epoch });
@@ -403,6 +422,7 @@ impl GhostRenderer {
         }
         self.slot_border_quads.iter_mut().for_each(GhostBorder::release);
         self.free_merged(canvas);
+        self.border_dropped = 0;
         self.entity_cells.iter_mut().for_each(Vec::clear);
         self.visible.clear();
         self.pool.clear(|ghost| entities.free(ghost));
@@ -418,19 +438,26 @@ impl GhostRenderer {
             let _ = canvas.free(mesh);
         }
         if let Some(quads) = self.slot_border_quads.get_mut(slot) {
-            self.merged_dirty |= !quads.is_empty();
+            if !quads.is_empty() {
+                self.listing.mark_dirty();
+            }
             GhostBorder::release(quads);
         }
     }
 
     // frees the merged border meshes, when there is a canvas to free them with, and marks the set to be built again
     fn free_merged(&mut self, canvas: Option<&WorldCanvas<'_>>) {
+        self.release_merged(canvas);
+        self.listing.mark_dirty();
+    }
+
+    // frees the merged border meshes, when there is a canvas to free them with
+    fn release_merged(&mut self, canvas: Option<&WorldCanvas<'_>>) {
         for mesh in self.merged.iter_mut().filter_map(Option::take) {
             if let Some(canvas) = canvas {
                 let _ = canvas.free(mesh);
             }
         }
-        self.merged_dirty = true;
     }
 
     // in core's order: free every slot, then the frees, then the palette, then the jobs
@@ -453,8 +480,8 @@ impl GhostRenderer {
             self.slots.resize_with(capacity, || None);
             self.slot_border_quads.clear();
             self.slot_border_quads.resize_with(capacity, Vec::new);
-            self.free_merged(Some(canvas));
-            self.merged_listed = Vec::with_capacity(capacity);
+            self.release_merged(Some(canvas));
+            self.listing.resize(capacity);
             self.built.clear();
             self.built.reserve(capacity);
             self.sizes = vec![[0; 3]; capacity];
@@ -612,6 +639,7 @@ impl GhostRenderer {
                     match mesher.build_with_states(&grid, &options, &mut self.cell_states) {
                         Err(ApiError::NotAvailable) => {
                             self.border = false;
+                            self.border_lost = true;
                             with_border = false;
                             curia::info!("ghost border off, the loader gives no cell states", {});
                             mesher.build(&grid, &options)
@@ -665,7 +693,7 @@ impl GhostRenderer {
         CellStateMap::convert(&self.cell_states, &mut self.ghost_states);
         let Some(quads) = self.slot_border_quads.get_mut(job.slot as usize) else { return 0 };
         self.outline.build(job.dims, &self.ghost_states, &self.border_look, quads);
-        self.merged_dirty = true;
+        self.listing.mark_dirty();
         quads.len() as u64 * Self::VERTICES_PER_QUAD * Self::BORDER_BYTES_PER_VERTEX
     }
 
@@ -824,18 +852,20 @@ impl GhostRenderer {
         self.culled = 0;
         self.meshes_drawn = 0;
         self.border_meshes_drawn = 0;
+        self.border_rebuilds = 0;
+        self.border_rebuild_us = 0;
         self.visible.clear();
         if !self.usable {
             return 0;
         }
         let start = Instant::now();
-        let camera = canvas.camera_position().map_or([0.0; 3], |camera| [camera.x, camera.y, camera.z]);
+        let seen = canvas.camera_position().map(|camera| [camera.x, camera.y, camera.z]);
+        let camera = seen.unwrap_or([0.0; 3]);
         let count = self.cull(take, canvas.clip_matrix().as_ref(), camera);
         self.keep_visible(take, count);
-        self.update_merged(take, canvas);
+        let mut stale = self.update_merged(take, canvas);
         let mut drawn = 0;
         let mut border_drawn = 0;
-        let mut stale = false;
         let mut border_in_view = false;
         for index in 0..count {
             let draw = take.draws()[self.order[index] as usize];
@@ -865,9 +895,10 @@ impl GhostRenderer {
         // the merged border over every block mesh, once
         if border_in_view {
             let [x, y, z] = self.merged_anchor;
+            let [nx, ny, nz] = GhostBorderMerge::sort_offset(self.merged_anchor, seen);
             let transform = Transform {
                 origin: BlockPos { x, y, z },
-                offset: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+                offset: Vec3 { x: nx, y: ny, z: nz },
                 scale: 1.0,
                 yaw_degrees: 0.0,
             };
@@ -909,52 +940,29 @@ impl GhostRenderer {
 
     // whether the draw is a full-size slot that holds border quads
     fn lists_border(&self, draw: &GhostDraw) -> bool {
-        (draw.scale - 1.0).abs() <= f32::EPSILON
-            && self.slot_border_quads.get(draw.slot as usize).is_some_and(|quads| !quads.is_empty())
+        Self::holds_border(&self.slot_border_quads, draw)
     }
 
-    // builds the merged border meshes again when a slot's border quads or the listed border slots changed since the
-    // last build. A frame where nothing changed only walks the draw list against the last list, to the first
-    // difference
-    fn update_merged(&mut self, take: &GhostTake, canvas: &WorldCanvas<'_>) {
-        let mut listed = 0;
-        let mut first = [0; 3];
-        if !self.merged_dirty {
-            for draw in take.draws() {
-                if !self.lists_border(draw) {
-                    continue;
-                }
-                let base = Self::base(draw);
-                if listed == 0 {
-                    first = base;
-                }
-                let relative = std::array::from_fn(|axis| base[axis] - first[axis]);
-                if self.merged_listed.get(listed) != Some(&(draw.slot, relative)) {
-                    self.merged_dirty = true;
-                    break;
-                }
-                listed += 1;
-            }
-        }
-        if !self.merged_dirty && listed != self.merged_listed.len() {
-            self.merged_dirty = true;
-        }
-        if !self.merged_dirty {
-            // every listed draw moved together, if at all: the set moves with them
+    fn holds_border(slot_border_quads: &[Vec<GhostBorderQuad>], draw: &GhostDraw) -> bool {
+        (draw.scale - 1.0).abs() <= f32::EPSILON
+            && slot_border_quads.get(draw.slot as usize).is_some_and(|quads| !quads.is_empty())
+    }
+
+    // builds the merged border meshes again when the listing says the slots' border quads or the listed border slots
+    // changed; otherwise the set draws at the listed slots' new place. Gives true when the loader dropped the meshes
+    fn update_merged(&mut self, take: &GhostTake, canvas: &WorldCanvas<'_>) -> bool {
+        let Self { listing, slot_border_quads, .. } = self;
+        let listed = take
+            .draws()
+            .iter()
+            .filter(|draw| Self::holds_border(slot_border_quads, draw))
+            .map(|draw| (draw.slot, Self::base(draw)));
+        if let Some(first) = listing.check(listed) {
             self.merged_anchor = first;
-            return;
+            return false;
         }
-        self.free_merged(Some(canvas));
-        self.merged_dirty = false;
-        self.merged_listed.clear();
-        let mut first = None;
-        for draw in take.draws() {
-            if self.lists_border(draw) {
-                let base = Self::base(draw);
-                let first = *first.get_or_insert(base);
-                self.merged_listed.push((draw.slot, std::array::from_fn(|axis| base[axis] - first[axis])));
-            }
-        }
+        let start = Instant::now();
+        self.release_merged(Some(canvas));
         let Self { merge, colour_quads, slot_border_quads, .. } = self;
         let parts = take.draws().iter().filter_map(|draw| {
             if (draw.scale - 1.0).abs() > f32::EPSILON {
@@ -963,7 +971,14 @@ impl GhostRenderer {
             let quads = slot_border_quads.get(draw.slot as usize)?;
             Some((Self::base(draw), quads.as_slice()))
         });
-        let Some(anchor) = merge.merge_with(parts, colour_quads, |quad| CellStateMap::quad(&quad)) else { return };
+        let anchor = merge.merge_with(parts, colour_quads, |quad| CellStateMap::quad(&quad));
+        let dropped = self.merge.dropped_quads();
+        self.border_dropped = u32::try_from(dropped).unwrap_or(u32::MAX);
+        if dropped > 0 && !self.border_drop_logged {
+            self.border_drop_logged = true;
+            curia::warn!("ghost border quads left out, the merged meshes are full", { dropped: dropped });
+        }
+        let Some(anchor) = anchor else { return false };
         self.merged_anchor = anchor;
         let mut refused = None;
         for (index, chunk) in GhostBorderMerge::mesh_chunks(&self.colour_quads).enumerate() {
@@ -975,15 +990,23 @@ impl GhostRenderer {
                 }
             }
         }
-        if let Some(error) = refused {
-            // a set never keeps half an outline
-            self.free_merged(Some(canvas));
-            self.merged_dirty = false;
-            if !self.border_error_logged {
-                self.border_error_logged = true;
-                curia::warn!("ghost border build refused", { error: format!("{error:?}") });
+        self.border_rebuilds += 1;
+        self.border_rebuild_us = self.border_rebuild_us.max(Self::micros(start));
+        let Some(error) = refused else { return false };
+        // a set never keeps half an outline
+        self.release_merged(Some(canvas));
+        match error {
+            ApiError::Stale => return true,
+            ApiError::NotReady => self.listing.refused(true),
+            error => {
+                self.listing.refused(false);
+                if !self.border_error_logged {
+                    self.border_error_logged = true;
+                    curia::warn!("ghost border build refused", { error: format!("{error:?}") });
+                }
             }
         }
+        false
     }
 
     // the full-size slots of the first `count` entries of `order` that hold block-entity cells, in that order; a

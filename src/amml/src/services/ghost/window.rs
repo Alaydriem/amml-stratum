@@ -5,6 +5,12 @@ pub struct GhostWindow {
     pub frames: u64,
     // Merged border meshes among the meshes drawn.
     pub border_meshes_drawn: u64,
+    // Times the merged border meshes were built again.
+    pub border_rebuilds: u64,
+    // The slowest single build of the merged border meshes.
+    pub border_rebuild_max_us: u64,
+    // Border quads the latest merge left out because the merged meshes were full.
+    pub border_quads_dropped: u32,
     pub meshes_drawn: u64,
     pub culled: u64,
     pub block_changes: u64,

@@ -16,7 +16,7 @@ pub struct BuildSettings {
 
 impl BuildSettings {
     pub const MIN_RATE: u8 = 1;
-    // 3 blocks a game tick at 20 ticks a second (operator, 2026-11-17)
+    // 3 blocks a game tick at 20 ticks a second
     pub const MAX_RATE: u8 = 60;
 
     // The settings with the rate pulled into `MIN_RATE` to `MAX_RATE`.

@@ -1,3 +1,9 @@
+pub mod listing;
+pub mod merge;
+
+pub use listing::GhostBorderListing;
+pub use merge::GhostBorderMerge;
+
 use crate::structs::ghost::{GhostBorderLook, GhostBorderQuad, GhostCellState};
 
 // Builds the outline quads of the cells of one ghost layer that still need a block: the twelve edges of each
