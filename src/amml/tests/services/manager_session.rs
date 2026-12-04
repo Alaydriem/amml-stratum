@@ -902,3 +902,17 @@ fn another_mods_input_lease_stands_the_hud_down() {
     assert!(!Hud::shown(&session));
     assert_eq!(Hud::count(Leases::released(), Capability::Hud), 1);
 }
+
+#[test]
+fn a_non_blocking_input_lease_of_another_mod_keeps_the_hud() {
+    let session = CoreSession::new();
+    Markers::place(&session);
+    session.tick(&CoreSession::in_world());
+    assert!(Hud::shown(&session));
+
+    assert!(session.game.lease_as_other_mod("@alaydriem/other", InputBlocks::NONE));
+    session.tick(&CoreSession::in_world());
+
+    assert!(Hud::shown(&session));
+    assert_eq!(Hud::count(Leases::released(), Capability::Hud), 0);
+}

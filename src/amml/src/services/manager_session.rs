@@ -6,7 +6,7 @@ use amm_core::errors::LinkError;
 use amm_core::structs::descriptor::Capability;
 use amm_core::structs::event::{KeybindPhase, ModEvent};
 use amm_core::structs::lease::AcquireOutcome;
-use amml_api::{Ctx, Input};
+use amml_api::{Ctx, Input, InputBlocks};
 use stratum_core::config::StratumConfig;
 use stratum_core::structs::frame::FrameStatus;
 use stratum_core::structs::hud::HudKey;
@@ -17,7 +17,7 @@ use super::{CloseReason, FrameRouter, SharedUi};
 // closing the library, and holds the Overlay lease, the Input lease and the free cursor exactly while it is open.
 // A denied Input lease leaves the library open, and the keys of the other mod stay live. It holds the WorldDraw
 // lease while the ghost has a marker to draw, and the Hud lease while a marker is active with no game screen, no
-// library and no input lease of another mod. A lease that is suspended, revoked or denied is asked for again
+// library and no input lease of another mod that blocks real input. A lease that is suspended, revoked or denied is asked for again
 // `WORLD_DRAW_RETRY_SECONDS` or `HUD_RETRY_SECONDS` later, or at once on a resume. The HUD keybinds are live
 // only while the Hud lease is held; their presses wait in a bounded queue for the tick. It reads the config
 // again on each SettingsChanged and hands it to the tick.
@@ -277,16 +277,17 @@ impl ManagerSession {
     }
 
     // Holds the Hud lease exactly while a marker is active, the game is in a world with no game screen and no
-    // library, no other mod holds an input lease and the mod is enabled. Anything else gives it back at once, which also
-    // drops the queued keys. A shared Overlay of another mod does not matter. The manager has no query for an exclusive
-    // Overlay held by another mod, so that case is not detected here.
+    // library, no other mod holds an input lease that blocks real input and the mod is enabled. Anything else gives it
+    // back at once, which also drops the queued keys. A lease of another mod that blocks no real input (one that only
+    // presses game keys) does not matter, nor does a shared Overlay of another mod. The manager has no query for an
+    // exclusive Overlay held by another mod, so that case is not detected here.
     pub fn sync_hud(&mut self, has_marker: bool, status: &FrameStatus) {
         let live = has_marker
             && status.in_world
             && !status.menu_open
             && !self.is_open
             && self.is_enabled
-            && !self.input.held_by_others().is_some_and(|held| held.any());
+            && !self.input.held_by_others().is_some_and(|held| held.blocks != InputBlocks::NONE);
         if !live {
             self.hud_keys.clear();
             self.hud_held = 0;
