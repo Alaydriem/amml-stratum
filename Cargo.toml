@@ -40,3 +40,21 @@ stratum-tools = { path = "src/tools" }
 [workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
+
+# TEMPORARY local patch until the amml and modmanager WHEEL releases are tagged; remove with the tag bump
+[patch."https://github.com/Alaydriem/amml.git"]
+amml-abi = { path = "../amml/loader/abi" }
+amml-api = { path = "../amml/sdk/api" }
+amml-data = { path = "../amml/derive/data" }
+amml-derive = { path = "../amml/derive/cli" }
+amml-hub-protocol = { path = "../amml/hub/protocol" }
+amml-i18n = { path = "../amml/i18n/runtime" }
+amml-i18n-tool = { path = "../amml/i18n/tool" }
+amml-runtime = { path = "../amml/loader/runtime" }
+amml-ui = { path = "../amml/ui/kit" }
+amml-ui-rules = { path = "../amml/ui/rules" }
+
+[patch."https://github.com/Alaydriem/amml-modmanager.git"]
+amm-abi = { path = "../modmanager/crates/amm-abi" }
+amm-client = { path = "../modmanager/crates/amm-client" }
+amm-core = { path = "../modmanager/crates/amm-core" }

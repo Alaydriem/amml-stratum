@@ -70,13 +70,17 @@ impl PaneSession {
     }
 
     fn drag(&mut self, delta: Vec2) {
+        self.drag_with(PointerButton::Primary, delta);
+    }
+
+    fn drag_with(&mut self, button: PointerButton, delta: Vec2) {
         let from = self.inside();
         self.frame(vec![Event::PointerMoved(from)]);
-        self.frame(vec![Self::button(from, true)]);
+        self.frame(vec![Self::button(from, button, true)]);
         for step in 1..=4 {
             self.frame(vec![Event::PointerMoved(from + delta * (step as f32 / 4.0))]);
         }
-        self.frame(vec![Self::button(from + delta, false)]);
+        self.frame(vec![Self::button(from + delta, button, false)]);
         self.frame(Vec::new());
     }
 
@@ -94,8 +98,8 @@ impl PaneSession {
         }
     }
 
-    fn button(pos: Pos2, pressed: bool) -> Event {
-        Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }
+    fn button(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
+        Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE }
     }
 }
 
@@ -129,4 +133,14 @@ fn the_wheel_beside_the_pane_scrolls_the_page_and_keeps_the_zoom() {
     session.wheel(below, -3.0);
     assert!(session.offset > 0.0, "the page did not scroll");
     assert_eq!(session.preview.camera(), OrbitCamera::start());
+}
+
+#[test]
+fn a_right_drag_across_the_pane_pans_and_does_not_turn() {
+    let mut session = PaneSession::new();
+    let start = session.preview.camera();
+    session.drag_with(PointerButton::Secondary, Vec2::new(40.0, 20.0));
+    let panned = session.preview.camera();
+    assert_ne!(panned.pan, start.pan, "the right drag did not pan: {panned:?}");
+    assert_eq!((panned.yaw, panned.pitch, panned.zoom), (start.yaw, start.pitch, start.zoom));
 }

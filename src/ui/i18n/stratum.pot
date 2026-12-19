@@ -745,6 +745,10 @@ msgstr ""
 msgid "Scroll to zoom"
 msgstr ""
 
+#. how to move the camera of the 3D preview
+msgid "Right-drag to pan"
+msgstr ""
+
 msgid "Build"
 msgstr ""
 
