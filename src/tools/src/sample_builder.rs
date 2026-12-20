@@ -2,6 +2,8 @@ use stratum_core::errors::NbtWriteError;
 use stratum_core::services::NbtWriter;
 use stratum_core::structs::nbt::{NbtCompound, NbtTag};
 
+use crate::vanilla::{VanillaBlock, VanillaBlocks, VanillaLayout};
+
 // Writes synthetic `.mcstructure` samples in the form Minecraft writes them. The output is a
 // fixed pattern, so every run gives the same bytes.
 pub struct SampleBuilder;
@@ -605,20 +607,43 @@ impl SampleBuilder {
         row
     }
 
+    // Every block of `blocks` in its default states and in each turned state (`VanillaLayout`), for checking that the
+    // in-world ghost draws every block of the game the way the game does.
+    pub fn all_blocks(blocks: &[VanillaBlock]) -> Result<Vec<u8>, NbtWriteError> {
+        let layout = VanillaLayout::of(blocks);
+        let entries = layout
+            .palette
+            .iter()
+            .map(|(name, states)| {
+                (name.as_str(), states.iter().map(|(state, tag)| (state.as_str(), tag.clone())).collect::<Vec<_>>())
+            })
+            .collect();
+        Self::encode_with(
+            layout.size,
+            [1000, 64, 6000],
+            Self::palette_of(entries),
+            NbtCompound::default(),
+            |x, y, z| layout.cell(x, y, z),
+        )
+    }
+
     // Every sample with the file name it is written under: `large.mcstructure`, `standard.mcstructure`,
-    // `tint.mcstructure`, `render-check.mcstructure`, `piece-<px>-<pz>.mcstructure`, then
-    // `target-piece-<i>.mcstructure`.
-    pub fn files() -> Result<Vec<(String, Vec<u8>)>, NbtWriteError> {
+    // `tint.mcstructure`, `render-check.mcstructure`, `all-blocks.mcstructure`, `piece-<px>-<pz>.mcstructure`, then
+    // `target-piece-<i>.mcstructure`. The error names what failed: the bundled block list or the writer.
+    pub fn files() -> Result<Vec<(String, Vec<u8>)>, String> {
+        let written = |result: Result<Vec<u8>, NbtWriteError>| result.map_err(|error| error.to_string());
+        let blocks = VanillaBlocks::bundled()?;
         let mut files = vec![
-            ("large.mcstructure".to_string(), Self::large()?),
-            ("standard.mcstructure".to_string(), Self::standard()?),
-            ("tint.mcstructure".to_string(), Self::tint()?),
-            ("render-check.mcstructure".to_string(), Self::render_check()?),
+            ("large.mcstructure".to_string(), written(Self::large())?),
+            ("standard.mcstructure".to_string(), written(Self::standard())?),
+            ("tint.mcstructure".to_string(), written(Self::tint())?),
+            ("render-check.mcstructure".to_string(), written(Self::render_check())?),
+            ("all-blocks.mcstructure".to_string(), written(Self::all_blocks(&blocks))?),
         ];
-        for (index, bytes) in Self::pieces()?.into_iter().enumerate() {
+        for (index, bytes) in Self::pieces().map_err(|error| error.to_string())?.into_iter().enumerate() {
             files.push((format!("piece-{}-{}.mcstructure", index / 2, index % 2), bytes));
         }
-        for (index, bytes) in Self::target_pieces()?.into_iter().enumerate() {
+        for (index, bytes) in Self::target_pieces().map_err(|error| error.to_string())?.into_iter().enumerate() {
             files.push((format!("target-piece-{index}.mcstructure"), bytes));
         }
         Ok(files)

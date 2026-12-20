@@ -80,6 +80,7 @@ impl StratumRuntime {
                 ctx.supports(Area::RENDER_WATER_TINT),
                 ctx.supports(Area::RENDER_MESHER_CELL_STATES),
                 ctx.supports(Area::WORLD_CHUNK_READ),
+                ctx.supports(Area::RENDER_BLOCK_PIPELINE),
             )),
             block_changes: BlockChangeQueue::new(),
             driver: Mutex::new(UseDriver::new()),

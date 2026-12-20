@@ -29,6 +29,9 @@ impl StratumMod {
     // the second optional feature of `USES`, logged the same way
     pub const CHUNKS_FEATURE: &'static str = "ghost_chunks";
 
+    // the third optional feature of `USES`, logged the same way
+    pub const PIPELINE_FEATURE: &'static str = "ghost_pipeline";
+
     // the features of `USES`, each logged as on at enable: the loader enables the mod only when every row is served
     pub const FEATURES: [&'static str; 7] =
         ["core", "ghost", "block_changes", "block_entities", "easy_place", "picker", "build"];
@@ -71,6 +74,9 @@ impl AmmlMod for StratumMod {
         }
         feature "ghost_chunks" {
             optional area Area::WORLD_CHUNK_READ;
+        }
+        feature "ghost_pipeline" {
+            optional area Area::RENDER_BLOCK_PIPELINE;
         }
         feature "block_changes" {
             required BlockChanged;
@@ -126,6 +132,8 @@ impl AmmlMod for StratumMod {
         log.info(border, &[("name", Self::BORDER_FEATURE)]);
         let chunks = if ctx.supports(Area::WORLD_CHUNK_READ) { "feature on" } else { "feature off" };
         log.info(chunks, &[("name", Self::CHUNKS_FEATURE)]);
+        let pipeline = if ctx.supports(Area::RENDER_BLOCK_PIPELINE) { "feature on" } else { "feature off" };
+        log.info(pipeline, &[("name", Self::PIPELINE_FEATURE)]);
         if Self::GATE {
             log.info("gate on: the first world builds one stone mesh and two block entity ghosts", &[]);
         }

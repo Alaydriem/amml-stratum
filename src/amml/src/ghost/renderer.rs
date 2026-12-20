@@ -56,6 +56,8 @@ pub struct GhostRenderer {
     // frames since the last try to make a joined world usable
     retry_frames: u32,
     water_tint: bool,
+    // the loader draws blocks of the game's client block pipeline (icicles) with the pipeline's own geometry
+    pipeline_blocks: bool,
     blocks: BlockResolver,
     slots: Vec<Option<MeshId>>,
     // the border quads of each slot, sized like `slots`, in the slot's padded grid space
@@ -132,7 +134,7 @@ impl GhostRenderer {
     // the frames between two tries to make a joined world usable: its blocks can be found later than the join
     const RETRY_FRAMES: u32 = 60;
 
-    pub fn new(water_tint: bool, border: bool, chunk_load: bool) -> Self {
+    pub fn new(water_tint: bool, border: bool, chunk_load: bool, pipeline_blocks: bool) -> Self {
         Self {
             epoch: 0,
             core_epoch: 0,
@@ -140,6 +142,7 @@ impl GhostRenderer {
             rejoin: false,
             retry_frames: 0,
             water_tint,
+            pipeline_blocks,
             blocks: BlockResolver::new(),
             slots: Vec::new(),
             slot_border_quads: Vec::new(),
@@ -609,7 +612,12 @@ impl GhostRenderer {
     }
 
     fn options(&self, job: &GhostJob, alpha: u8) -> MesherOptions {
-        MesherOptions { alpha, skip_matching_world: job.skip_matching, water_tint: self.water_tint }
+        MesherOptions {
+            alpha,
+            skip_matching_world: job.skip_matching,
+            water_tint: self.water_tint,
+            pipeline_blocks: self.pipeline_blocks,
+        }
     }
 
     fn log_build_error(&mut self, slot: u32, error: ApiError) {

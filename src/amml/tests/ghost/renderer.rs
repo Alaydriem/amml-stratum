@@ -34,6 +34,18 @@ fn a_job_is_built_with_the_mesher_and_drawn_one_cell_back_at_its_origin() {
 }
 
 #[test]
+fn a_renderer_with_pipeline_blocks_asks_the_mesher_for_them() {
+    let rig = RenderRig::with_pipeline_blocks();
+    rig.ghost.publish(&RenderRig::frame(&["minecraft:stone"], Vec::new()));
+    let canvas = canvas();
+
+    rig.render(&canvas);
+
+    let calls = canvas.calls.borrow().clone();
+    assert!(calls.iter().any(|call| call == "mesher build cells=1 quads=6 pipeline"), "{calls:?}");
+}
+
+#[test]
 fn a_slot_outside_the_clip_matrix_is_culled_and_not_drawn() {
     let rig = RenderRig::new();
     rig.ghost.publish(&RenderRig::frame(&["minecraft:stone"], Vec::new()));

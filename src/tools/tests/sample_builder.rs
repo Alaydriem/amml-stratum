@@ -4,7 +4,7 @@ use stratum_core::structs::ghost::{GhostFrame, GhostReport, GhostView, Miniature
 use stratum_core::structs::layout::PiecePlacement;
 use stratum_core::structs::library::StructureEntry;
 use stratum_core::structs::structure::{Structure, StructureSize};
-use stratum_tools::SampleBuilder;
+use stratum_tools::{SampleBuilder, VanillaBlocks};
 
 use crate::entry_fixture::EntryFixture;
 use crate::target_build::TargetBuild;
@@ -183,4 +183,26 @@ fn tint_sample_holds_every_leaves_block_and_plants_on_grass() {
     assert_eq!(name(6, 1, 12), Some("minecraft:fern"));
     // the gap between columns stays empty, so every face is drawn
     assert_eq!(name(1, 0, 0), None);
+}
+
+#[test]
+fn all_blocks_sample_holds_every_block_of_the_list_and_its_turned_states() {
+    let blocks = VanillaBlocks::bundled().unwrap();
+
+    let sample = StructureParser::parse(&SampleBuilder::all_blocks(&blocks).unwrap()).unwrap();
+
+    let names: std::collections::HashSet<&str> = sample.palette.iter().map(|block| block.name.as_str()).collect();
+    for block in &blocks {
+        assert!(names.contains(block.name.as_str()), "missing {}", block.name);
+    }
+    // Each ice crystal face and the upper half of a door are in the palette.
+    let crystal_faces = sample.palette.iter().filter(|block| block.name == "minecraft:ice_crystal").count();
+    assert_eq!(crystal_faces, 6);
+    let door_halves = sample
+        .palette
+        .iter()
+        .filter(|block| block.name == "minecraft:jungle_door" && block.states.get("upper_block_bit").is_some())
+        .count();
+    assert_eq!(door_halves, 12);
+    assert_eq!(sample.size.y, 2);
 }
