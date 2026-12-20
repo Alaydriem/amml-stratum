@@ -8,7 +8,9 @@ use super::VanillaBlock;
 type Entry = (String, Vec<(String, NbtTag)>);
 
 // The cells of the all-blocks sample: one row on z for each block, its cells on x (the default states first, then each
-// turned state), one empty cell between two cells on both axes and a ring of empty cells round the whole. Cells sit at
+// turned state), one empty cell between two cells on both axes and a ring of empty cells round the whole. The rows are
+// cut into bands of the same length that lie side by side on x, as many as make the whole about as wide as it is deep,
+// each band as wide as the widest row. Cells sit at
 // y 0; the upper half of a door or a tall plant sits above its lower half at y 1, and the head of a bed beside its foot,
 // the way its `direction` points (0 south +z, 1 west -x, 2 north -z, 3 east +x).
 pub struct VanillaLayout {
@@ -27,13 +29,16 @@ impl VanillaLayout {
     pub fn of(blocks: &[VanillaBlock]) -> Self {
         let rows: Vec<Vec<Vec<(String, NbtTag)>>> = blocks.iter().map(VanillaBlock::variants).collect();
         let widest = rows.iter().map(Vec::len).max().unwrap_or(0);
-        let size = [widest * Self::STEP + 1, 2, blocks.len() * Self::STEP + 1];
+        let band_width = (widest * Self::STEP).max(1);
+        let bands = Self::bands(blocks.len(), band_width);
+        let per_band = blocks.len().div_ceil(bands).max(1);
+        let size = [bands * band_width + 1, 2, per_band * Self::STEP + 1];
         let mut layout = Self { size, palette: Vec::new(), cells: vec![Self::NONE; size[0] * size[1] * size[2]] };
         let mut known: HashMap<String, i32> = HashMap::new();
         for (row, (block, variants)) in blocks.iter().zip(rows).enumerate() {
-            let z = 1 + row * Self::STEP;
+            let z = 1 + (row % per_band) * Self::STEP;
             for (column, states) in variants.into_iter().enumerate() {
-                let x = 1 + column * Self::STEP;
+                let x = 1 + (row / per_band) * band_width + column * Self::STEP;
                 match block.pair_state() {
                     Some(VanillaBlock::UPPER_HALF) => {
                         layout.put(
@@ -59,6 +64,15 @@ impl VanillaLayout {
             }
         }
         layout
+    }
+
+    // The number of bands for `rows` rows in bands `band_width` cells wide: the whole is about as wide as it is deep.
+    fn bands(rows: usize, band_width: usize) -> usize {
+        let mut bands = 1;
+        while bands * band_width < rows.div_ceil(bands) * Self::STEP {
+            bands += 1;
+        }
+        bands
     }
 
     // The palette index of the cell at (x, y, z).

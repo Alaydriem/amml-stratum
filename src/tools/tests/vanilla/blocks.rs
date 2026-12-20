@@ -38,7 +38,12 @@ fn a_line_that_is_not_a_block_names_its_line() {
 fn the_bundled_list_holds_the_new_blocks_of_the_game() {
     let blocks = VanillaBlocks::bundled().unwrap();
 
-    assert!(blocks.len() > 1400, "{}", blocks.len());
+    assert!(blocks.len() > 1300, "{}", blocks.len());
+    // The Education Edition chemistry blocks are left out.
+    for name in ["minecraft:element_1", "minecraft:element_constructor", "minecraft:hard_glass", "minecraft:lab_table"]
+    {
+        assert!(!blocks.iter().any(|block| block.name == name), "kept {name}");
+    }
     for name in ["minecraft:ice_crystal", "minecraft:red_poplar_leaves", "minecraft:jungle_door", "minecraft:stone"] {
         assert!(blocks.iter().any(|block| block.name == name), "missing {name}");
     }

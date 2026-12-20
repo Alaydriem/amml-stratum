@@ -58,3 +58,18 @@ fn a_bed_head_lies_beside_its_foot_the_way_it_points() {
         assert_eq!(state(&head.1, "direction"), state(&foot.1, "direction"));
     }
 }
+
+#[test]
+fn many_blocks_lie_in_bands_side_by_side_so_the_whole_is_about_square() {
+    let text: String = (0..100).map(|index| format!("minecraft:block_{index} pillar_axis=s:y,x,z\n")).collect();
+
+    let layout = layout(&text);
+
+    // Rows of three cells, six wide; 100 rows make 6 bands of 17 rows: 37 wide, 35 deep.
+    assert_eq!(layout.size, [37, 2, 35]);
+    // The first block of the second band starts a band width further on x, at the first row.
+    let name = |x: usize, z: usize| entry(&layout, x, 0, z).map(|entry| entry.0.clone());
+    assert_eq!(name(1, 1).as_deref(), Some("minecraft:block_0"));
+    assert_eq!(name(7, 1).as_deref(), Some("minecraft:block_17"));
+    assert_eq!(name(1, 33).as_deref(), Some("minecraft:block_16"));
+}

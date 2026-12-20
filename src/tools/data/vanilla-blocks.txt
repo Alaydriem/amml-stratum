@@ -2,6 +2,10 @@
 # `<name> <state>=<b|i|s>:<value>,<value> ...` (b a byte bool 0 or 1, i an int, s a string). The first value of a state is
 # its default. Made from Mojang's bedrock-samples metadata/vanilladata_modules/mojang-blocks.json on 2026-12-20. The
 # values are those the state takes on any block, so a block may refuse some of them.
+# Education Edition chemistry blocks (every block of the game's chemistry resource packs: elements, hard glass,
+# colored torches, lab tables) are left out.
+# Also left out: the Education blocks allow, deny, border_block and camera, and the blocks the game draws as
+# nothing: air, unknown, structure_void, barrier and light_block_0 to light_block_15.
 minecraft:acacia_button button_pressed_bit=b:0,1 facing_direction=i:0,1,2,3,4,5
 minecraft:acacia_door door_hinge_bit=b:0,1 minecraft:cardinal_direction=s:south,west,north,east open_bit=b:0,1 upper_block_bit=b:0,1
 minecraft:acacia_double_slab minecraft:vertical_half=s:bottom,top
@@ -21,9 +25,7 @@ minecraft:acacia_trapdoor direction=i:0,1,2,3 open_bit=b:0,1 upside_down_bit=b:0
 minecraft:acacia_wall_sign facing_direction=i:0,1,2,3,4,5
 minecraft:acacia_wood pillar_axis=s:y,x,z
 minecraft:activator_rail rail_data_bit=b:0,1 rail_direction=i:0,1,2,3,4,5,6,7,8,9
-minecraft:air
 minecraft:allium
-minecraft:allow
 minecraft:amethyst_block
 minecraft:amethyst_cluster minecraft:block_face=s:down,up,north,south,west,east
 minecraft:ancient_debris
@@ -59,7 +61,6 @@ minecraft:bamboo_standing_sign ground_sign_direction=i:0,1,2,3,4,5,6,7,8,9,10,11
 minecraft:bamboo_trapdoor direction=i:0,1,2,3 open_bit=b:0,1 upside_down_bit=b:0,1
 minecraft:bamboo_wall_sign facing_direction=i:0,1,2,3,4,5
 minecraft:barrel facing_direction=i:0,1,2,3,4,5 open_bit=b:0,1
-minecraft:barrier
 minecraft:basalt pillar_axis=s:y,x,z
 minecraft:beacon
 minecraft:bed direction=i:0,1,2,3 head_piece_bit=b:0,1 occupied_bit=b:0,1
@@ -131,7 +132,6 @@ minecraft:blue_wool_slab minecraft:vertical_half=s:bottom,top
 minecraft:blue_wool_stairs minecraft:corner=s:none,inner_left,inner_right,outer_left,outer_right upside_down_bit=b:0,1 weirdo_direction=i:0,1,2,3
 minecraft:bone_block deprecated=i:0,1,2,3 pillar_axis=s:y,x,z
 minecraft:bookshelf
-minecraft:border_block wall_connection_type_east=s:none,short,tall wall_connection_type_north=s:none,short,tall wall_connection_type_south=s:none,short,tall wall_connection_type_west=s:none,short,tall wall_post_bit=b:0,1
 minecraft:brain_coral
 minecraft:brain_coral_block
 minecraft:brain_coral_fan coral_fan_direction=i:0,1
@@ -179,7 +179,6 @@ minecraft:calcite_slab minecraft:vertical_half=s:bottom,top
 minecraft:calcite_stairs minecraft:corner=s:none,inner_left,inner_right,outer_left,outer_right upside_down_bit=b:0,1 weirdo_direction=i:0,1,2,3
 minecraft:calcite_wall wall_connection_type_east=s:none,short,tall wall_connection_type_north=s:none,short,tall wall_connection_type_south=s:none,short,tall wall_connection_type_west=s:none,short,tall wall_post_bit=b:0,1
 minecraft:calibrated_sculk_sensor minecraft:cardinal_direction=s:south,west,north,east sculk_sensor_phase=i:0,1,2
-minecraft:camera
 minecraft:campfire extinguished=b:0,1 minecraft:cardinal_direction=s:south,west,north,east
 minecraft:candle candles=i:0,1,2,3 lit=b:0,1
 minecraft:candle_cake lit=b:0,1
@@ -191,7 +190,6 @@ minecraft:cave_vines growing_plant_age=i:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,1
 minecraft:cave_vines_body_with_berries growing_plant_age=i:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
 minecraft:cave_vines_head_with_berries growing_plant_age=i:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
 minecraft:chain_command_block conditional_bit=b:0,1 facing_direction=i:0,1,2,3,4,5
-minecraft:chemical_heat
 minecraft:cherry_button button_pressed_bit=b:0,1 facing_direction=i:0,1,2,3,4,5
 minecraft:cherry_door door_hinge_bit=b:0,1 minecraft:cardinal_direction=s:south,west,north,east open_bit=b:0,1 upper_block_bit=b:0,1
 minecraft:cherry_double_slab minecraft:vertical_half=s:bottom,top
@@ -255,13 +253,8 @@ minecraft:cobblestone_double_slab minecraft:vertical_half=s:bottom,top
 minecraft:cobblestone_slab minecraft:vertical_half=s:bottom,top
 minecraft:cobblestone_wall wall_connection_type_east=s:none,short,tall wall_connection_type_north=s:none,short,tall wall_connection_type_south=s:none,short,tall wall_connection_type_west=s:none,short,tall wall_post_bit=b:0,1
 minecraft:cocoa age=i:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 direction=i:0,1,2,3
-minecraft:colored_torch_blue torch_facing_direction=s:unknown,west,east,north,south,top
-minecraft:colored_torch_green torch_facing_direction=s:unknown,west,east,north,south,top
-minecraft:colored_torch_purple torch_facing_direction=s:unknown,west,east,north,south,top
-minecraft:colored_torch_red torch_facing_direction=s:unknown,west,east,north,south,top
 minecraft:command_block conditional_bit=b:0,1 facing_direction=i:0,1,2,3,4,5
 minecraft:composter composter_fill_level=i:0,1,2,3,4,5,6,7,8
-minecraft:compound_creator direction=i:0,1,2,3
 minecraft:conduit
 minecraft:copper_bars minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
 minecraft:copper_block
@@ -398,7 +391,6 @@ minecraft:deepslate_tile_slab minecraft:vertical_half=s:bottom,top
 minecraft:deepslate_tile_stairs minecraft:corner=s:none,inner_left,inner_right,outer_left,outer_right upside_down_bit=b:0,1 weirdo_direction=i:0,1,2,3
 minecraft:deepslate_tile_wall wall_connection_type_east=s:none,short,tall wall_connection_type_north=s:none,short,tall wall_connection_type_south=s:none,short,tall wall_connection_type_west=s:none,short,tall wall_post_bit=b:0,1
 minecraft:deepslate_tiles
-minecraft:deny
 minecraft:detector_rail rail_data_bit=b:0,1 rail_direction=i:0,1,2,3,4,5,6,7,8,9
 minecraft:diamond_block
 minecraft:diamond_ore
@@ -417,126 +409,6 @@ minecraft:dried_ghast minecraft:cardinal_direction=s:south,west,north,east rehyd
 minecraft:dried_kelp_block
 minecraft:dripstone_block
 minecraft:dropper facing_direction=i:0,1,2,3,4,5 triggered_bit=b:0,1
-minecraft:element_0
-minecraft:element_1
-minecraft:element_10
-minecraft:element_100
-minecraft:element_101
-minecraft:element_102
-minecraft:element_103
-minecraft:element_104
-minecraft:element_105
-minecraft:element_106
-minecraft:element_107
-minecraft:element_108
-minecraft:element_109
-minecraft:element_11
-minecraft:element_110
-minecraft:element_111
-minecraft:element_112
-minecraft:element_113
-minecraft:element_114
-minecraft:element_115
-minecraft:element_116
-minecraft:element_117
-minecraft:element_118
-minecraft:element_12
-minecraft:element_13
-minecraft:element_14
-minecraft:element_15
-minecraft:element_16
-minecraft:element_17
-minecraft:element_18
-minecraft:element_19
-minecraft:element_2
-minecraft:element_20
-minecraft:element_21
-minecraft:element_22
-minecraft:element_23
-minecraft:element_24
-minecraft:element_25
-minecraft:element_26
-minecraft:element_27
-minecraft:element_28
-minecraft:element_29
-minecraft:element_3
-minecraft:element_30
-minecraft:element_31
-minecraft:element_32
-minecraft:element_33
-minecraft:element_34
-minecraft:element_35
-minecraft:element_36
-minecraft:element_37
-minecraft:element_38
-minecraft:element_39
-minecraft:element_4
-minecraft:element_40
-minecraft:element_41
-minecraft:element_42
-minecraft:element_43
-minecraft:element_44
-minecraft:element_45
-minecraft:element_46
-minecraft:element_47
-minecraft:element_48
-minecraft:element_49
-minecraft:element_5
-minecraft:element_50
-minecraft:element_51
-minecraft:element_52
-minecraft:element_53
-minecraft:element_54
-minecraft:element_55
-minecraft:element_56
-minecraft:element_57
-minecraft:element_58
-minecraft:element_59
-minecraft:element_6
-minecraft:element_60
-minecraft:element_61
-minecraft:element_62
-minecraft:element_63
-minecraft:element_64
-minecraft:element_65
-minecraft:element_66
-minecraft:element_67
-minecraft:element_68
-minecraft:element_69
-minecraft:element_7
-minecraft:element_70
-minecraft:element_71
-minecraft:element_72
-minecraft:element_73
-minecraft:element_74
-minecraft:element_75
-minecraft:element_76
-minecraft:element_77
-minecraft:element_78
-minecraft:element_79
-minecraft:element_8
-minecraft:element_80
-minecraft:element_81
-minecraft:element_82
-minecraft:element_83
-minecraft:element_84
-minecraft:element_85
-minecraft:element_86
-minecraft:element_87
-minecraft:element_88
-minecraft:element_89
-minecraft:element_9
-minecraft:element_90
-minecraft:element_91
-minecraft:element_92
-minecraft:element_93
-minecraft:element_94
-minecraft:element_95
-minecraft:element_96
-minecraft:element_97
-minecraft:element_98
-minecraft:element_99
-minecraft:element_constructor direction=i:0,1,2,3
 minecraft:emerald_block
 minecraft:emerald_ore
 minecraft:enchanting_table
@@ -638,40 +510,6 @@ minecraft:green_wool_slab minecraft:vertical_half=s:bottom,top
 minecraft:green_wool_stairs minecraft:corner=s:none,inner_left,inner_right,outer_left,outer_right upside_down_bit=b:0,1 weirdo_direction=i:0,1,2,3
 minecraft:grindstone attachment=s:standing,hanging,side,multiple direction=i:0,1,2,3
 minecraft:hanging_roots
-minecraft:hard_black_stained_glass
-minecraft:hard_black_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_blue_stained_glass
-minecraft:hard_blue_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_brown_stained_glass
-minecraft:hard_brown_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_cyan_stained_glass
-minecraft:hard_cyan_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_glass
-minecraft:hard_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_gray_stained_glass
-minecraft:hard_gray_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_green_stained_glass
-minecraft:hard_green_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_light_blue_stained_glass
-minecraft:hard_light_blue_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_light_gray_stained_glass
-minecraft:hard_light_gray_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_lime_stained_glass
-minecraft:hard_lime_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_magenta_stained_glass
-minecraft:hard_magenta_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_orange_stained_glass
-minecraft:hard_orange_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_pink_stained_glass
-minecraft:hard_pink_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_purple_stained_glass
-minecraft:hard_purple_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_red_stained_glass
-minecraft:hard_red_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_white_stained_glass
-minecraft:hard_white_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
-minecraft:hard_yellow_stained_glass
-minecraft:hard_yellow_stained_glass_pane minecraft:connection_east=b:0,1 minecraft:connection_north=b:0,1 minecraft:connection_south=b:0,1 minecraft:connection_west=b:0,1
 minecraft:hardened_clay
 minecraft:hay_block deprecated=i:0,1,2,3 pillar_axis=s:y,x,z
 minecraft:heavy_core
@@ -720,7 +558,6 @@ minecraft:jungle_trapdoor direction=i:0,1,2,3 open_bit=b:0,1 upside_down_bit=b:0
 minecraft:jungle_wall_sign facing_direction=i:0,1,2,3,4,5
 minecraft:jungle_wood pillar_axis=s:y,x,z
 minecraft:kelp kelp_age=i:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
-minecraft:lab_table direction=i:0,1,2,3
 minecraft:ladder facing_direction=i:0,1,2,3,4,5
 minecraft:lantern hanging=b:0,1
 minecraft:lapis_block
@@ -731,22 +568,6 @@ minecraft:lava liquid_depth=i:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 minecraft:leaf_litter growth=i:0,1,2,3,4,5,6,7 minecraft:cardinal_direction=s:south,west,north,east
 minecraft:lectern minecraft:cardinal_direction=s:south,west,north,east powered_bit=b:0,1
 minecraft:lever lever_direction=s:down_east_west,east,west,south,north,up_north_south,up_east_west,down_north_south open_bit=b:0,1
-minecraft:light_block_0
-minecraft:light_block_1
-minecraft:light_block_10
-minecraft:light_block_11
-minecraft:light_block_12
-minecraft:light_block_13
-minecraft:light_block_14
-minecraft:light_block_15
-minecraft:light_block_2
-minecraft:light_block_3
-minecraft:light_block_4
-minecraft:light_block_5
-minecraft:light_block_6
-minecraft:light_block_7
-minecraft:light_block_8
-minecraft:light_block_9
 minecraft:light_blue_candle candles=i:0,1,2,3 lit=b:0,1
 minecraft:light_blue_candle_cake lit=b:0,1
 minecraft:light_blue_carpet
@@ -847,7 +668,6 @@ minecraft:mangrove_standing_sign ground_sign_direction=i:0,1,2,3,4,5,6,7,8,9,10,
 minecraft:mangrove_trapdoor direction=i:0,1,2,3 open_bit=b:0,1 upside_down_bit=b:0,1
 minecraft:mangrove_wall_sign facing_direction=i:0,1,2,3,4,5
 minecraft:mangrove_wood pillar_axis=s:y,x,z
-minecraft:material_reducer direction=i:0,1,2,3
 minecraft:medium_amethyst_bud minecraft:block_face=s:down,up,north,south,west,east
 minecraft:melon_block
 minecraft:melon_stem facing_direction=i:0,1,2,3,4,5 growth=i:0,1,2,3,4,5,6,7
@@ -1289,7 +1109,6 @@ minecraft:stripped_spruce_wood pillar_axis=s:y,x,z
 minecraft:stripped_warped_hyphae pillar_axis=s:y,x,z
 minecraft:stripped_warped_stem pillar_axis=s:y,x,z
 minecraft:structure_block structure_block_type=s:data,save,load,corner,invalid,export
-minecraft:structure_void
 minecraft:sulfur
 minecraft:sulfur_brick_double_slab minecraft:vertical_half=s:bottom,top
 minecraft:sulfur_brick_slab minecraft:vertical_half=s:bottom,top
@@ -1334,10 +1153,7 @@ minecraft:tuff_stairs minecraft:corner=s:none,inner_left,inner_right,outer_left,
 minecraft:tuff_wall wall_connection_type_east=s:none,short,tall wall_connection_type_north=s:none,short,tall wall_connection_type_south=s:none,short,tall wall_connection_type_west=s:none,short,tall wall_post_bit=b:0,1
 minecraft:turtle_egg cracked_state=s:no_cracks,cracked,max_cracked turtle_egg_count=s:one_egg,two_egg,three_egg,four_egg
 minecraft:twisting_vines twisting_vines_age=i:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
-minecraft:underwater_tnt explode_bit=b:0,1
-minecraft:underwater_torch torch_facing_direction=s:unknown,west,east,north,south,top
 minecraft:undyed_shulker_box
-minecraft:unknown
 minecraft:unlit_redstone_torch torch_facing_direction=s:unknown,west,east,north,south,top
 minecraft:unpowered_comparator minecraft:cardinal_direction=s:south,west,north,east output_lit_bit=b:0,1 output_subtract_bit=b:0,1
 minecraft:unpowered_repeater locked=b:0,1 minecraft:cardinal_direction=s:south,west,north,east repeater_delay=i:0,1,2,3
