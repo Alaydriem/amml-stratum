@@ -68,3 +68,26 @@ fn a_point_behind_the_eye_is_not_drawn() {
     let [_, _, inverse] = projection.project([0.5, 0.5, 500.0]);
     assert!(inverse <= 0.0);
 }
+
+#[test]
+fn a_turn_after_a_pan_orbits_the_new_point() {
+    let bounds = Views::bounds([6, 4, 8]);
+    let panned = OrbitCamera::start().panned(0.4, 0.25);
+    let pivot = PreviewProjection::new(bounds, panned, 160, 120).target();
+    assert_ne!(pivot, [3.0, 2.0, 4.0], "the pan moves the pivot off the box centre");
+    for camera in [panned.turned(90.0, 20.0), panned.turned(-170.0, -40.0), panned.zoomed(3)] {
+        let projection = PreviewProjection::new(bounds, camera, 160, 120);
+        let [x, y, inverse] = projection.project(pivot);
+        assert!(inverse > 0.0);
+        assert!((x - 80.0).abs() < 0.01 && (y - 60.0).abs() < 0.01, "pivot at {x} {y}");
+    }
+}
+
+#[test]
+fn a_drag_right_and_down_moves_the_structure_right_and_down() {
+    let bounds = Views::bounds([4, 4, 4]);
+    let centre = [2.0, 2.0, 2.0];
+    let camera = OrbitCamera::new(200.0, -20.0).panned(0.2, 0.1);
+    let [x, y, _] = PreviewProjection::new(bounds, camera, 100, 100).project(centre);
+    assert!(x > 50.0 && y > 50.0, "box centre at {x} {y}");
+}

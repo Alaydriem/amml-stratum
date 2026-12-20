@@ -227,7 +227,8 @@ impl GateRunner {
             let palette = [stone];
             let side = Self::GRID_SIDE;
             let grid = BlockGrid { dims: [side; 3], origin: corner, cells: &cells, palette: &palette };
-            let options = MesherOptions { alpha: 0x90, skip_matching_world: false, water_tint: false };
+            let options =
+                MesherOptions { alpha: 0x90, skip_matching_world: false, water_tint: false, pipeline_blocks: false };
             match mesher.build(&grid, &options) {
                 Ok(built) => {
                     self.log.info("gate mesh built", &[("quads", &built.quads.to_string())]);

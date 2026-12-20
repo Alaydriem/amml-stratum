@@ -116,6 +116,12 @@ uses {
       required = false
     }
   }
+  feature "ghost_pipeline" {
+    area "render.block_pipeline" {
+      version  = 1
+      required = false
+    }
+  }
   feature "block_changes" {
     event "world.block_changed" {
       version  = 2

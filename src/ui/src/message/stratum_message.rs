@@ -223,6 +223,7 @@ pub enum StratumMessage {
     PreviewRenderTime,
     PreviewHintDrag,
     PreviewHintZoom,
+    PreviewHintPan,
     // the build replay
     Build,
     BuildTitle,
@@ -479,6 +480,7 @@ impl Message for StratumMessage {
         Self::PreviewRenderTime,
         Self::PreviewHintDrag,
         Self::PreviewHintZoom,
+        Self::PreviewHintPan,
         Self::Build,
         Self::BuildTitle,
         Self::BuildSubtitle,
@@ -753,6 +755,7 @@ impl Message for StratumMessage {
             Self::PreviewRenderTime => "{ms} ms",
             Self::PreviewHintDrag => "Drag to turn",
             Self::PreviewHintZoom => "Scroll to zoom",
+            Self::PreviewHintPan => "Right-drag to pan",
             Self::Build => "Build",
             Self::BuildTitle => "Build structure",
             Self::BuildSubtitle => "{name} · {x} × {y} × {z} · {blocks} block",
@@ -841,7 +844,9 @@ impl Message for StratumMessage {
             Self::MarkerPosition => Some("the block a marker stands on: x, y and z"),
             Self::MarkerPart => Some("the structure a marker shows now and its place in the project's cycle"),
             Self::FactOrigin => Some("the world position saved in the structure file: x, y and z"),
-            Self::PreviewHintDrag | Self::PreviewHintZoom => Some("how to move the camera of the 3D preview"),
+            Self::PreviewHintDrag | Self::PreviewHintZoom | Self::PreviewHintPan => {
+                Some("how to move the camera of the 3D preview")
+            }
             Self::BuildSubtitle => {
                 Some("the name, the size and the number of blocks to place of the structure to build")
             }

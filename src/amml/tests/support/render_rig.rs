@@ -34,20 +34,25 @@ impl RenderRig {
 
     // a loader that serves cell states and a renderer that draws the border
     pub fn new() -> Self {
-        Self::with(FakeGame::new(), true)
+        Self::with(FakeGame::new(), true, false)
+    }
+
+    // as `new`, with a renderer that asks the mesher for the client block pipeline's geometry
+    pub fn with_pipeline_blocks() -> Self {
+        Self::with(FakeGame::new(), true, true)
     }
 
     // a loader that serves cell states and a renderer built with `border`
     pub fn with_border(border: bool) -> Self {
-        Self::with(FakeGame::new(), border)
+        Self::with(FakeGame::new(), border, false)
     }
 
     // a loader whose render table has no cell states and a renderer that asks for the border
     pub fn without_cell_states() -> Self {
-        Self::with(FakeGame::with_v6_render(), true)
+        Self::with(FakeGame::with_v6_render(), true, false)
     }
 
-    fn with(game: FakeGame, border: bool) -> Self {
+    fn with(game: FakeGame, border: bool, pipeline_blocks: bool) -> Self {
         game.offer::<WorldRendered>();
         game.offer::<BlockEntityPass>();
         for area in StratumRig::areas() {
@@ -67,7 +72,7 @@ impl RenderRig {
         game.set_block_entity_kind(BlockHandle::for_test(Self::CHEST), "chest");
         game.set_block_entity_kind(BlockHandle::for_test(Self::SKULL), "skull");
         let ghost = SharedGhost::new_shared();
-        let renderer = Arc::new(Mutex::new(GhostRenderer::new(true, border, true)));
+        let renderer = Arc::new(Mutex::new(GhostRenderer::new(true, border, true, pipeline_blocks)));
         let drawn = Arc::new(Mutex::new(Vec::new()));
         let ctx = game.ctx();
         let (frame_ghost, frame_renderer) = (Arc::clone(&ghost), Arc::clone(&renderer));

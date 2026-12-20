@@ -21,10 +21,18 @@ fn the_checked_in_manifest_holds_the_uses_block_of_the_mod() {
 }
 
 #[test]
-fn only_the_cell_state_and_chunk_read_rows_of_the_uses_block_are_optional() {
+fn only_the_cell_state_chunk_read_and_block_pipeline_rows_of_the_uses_block_are_optional() {
     let optional: Vec<_> = StratumMod::USES.rows().iter().filter(|row| row.required == 0).collect();
 
-    assert_eq!(optional.len(), 2);
+    assert_eq!(optional.len(), 3);
+}
+
+#[test]
+fn enable_logs_the_pipeline_feature_as_on_when_the_loader_serves_pipeline_blocks() {
+    let rig = StratumRig::new();
+
+    assert_eq!(rig.lines(&format!("info feature on name={}", StratumMod::PIPELINE_FEATURE)).len(), 1);
+    assert!(rig.lines(&format!("info feature off name={}", StratumMod::PIPELINE_FEATURE)).is_empty());
 }
 
 #[test]

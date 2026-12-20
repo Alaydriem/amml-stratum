@@ -6,7 +6,9 @@ use amml_ui::font::FontFace;
 use amml_ui::text::UiText;
 use amml_ui::tokens::{ColorToken, color};
 use amml_ui::widget::MetaSeparator;
-use egui::{Align2, Color32, ColorImage, Event, Rect, Sense, TextureHandle, TextureOptions, Ui, Vec2, pos2, vec2};
+use egui::{
+    Align2, Color32, ColorImage, Event, PointerButton, Rect, Sense, TextureHandle, TextureOptions, Ui, Vec2, pos2, vec2,
+};
 use stratum_core::services::preview::{PreviewRasterizer, PreviewService};
 use stratum_core::structs::library::StructureId;
 use stratum_core::structs::preview::{OrbitCamera, PreviewImage, PreviewRequest, PreviewSerials};
@@ -14,8 +16,8 @@ use stratum_core::structs::snapshot::StructureRow;
 
 use crate::message::StratumMessage;
 
-// The 3D preview of one structure: the picture the preview thread drew, turned by dragging and zoomed with the
-// wheel in the pane. The last render time shows in a pill at the top right, the hint at the bottom left. A new
+// The 3D preview of one structure: the picture the preview thread drew, turned by dragging, panned by dragging with
+// the right button and zoomed with the wheel in the pane. The last render time shows in a pill at the top right, the hint at the bottom left. A new
 // picture is asked for only when the structure, the turn, the zoom or the pane size changes.
 pub struct StructurePreview {
     service: Arc<PreviewService>,
@@ -67,7 +69,7 @@ impl StructurePreview {
         }
     }
 
-    // The turn and zoom the pane shows now.
+    // The turn, zoom and pan the pane shows now.
     pub fn camera(&self) -> OrbitCamera {
         self.camera
     }
@@ -80,10 +82,13 @@ impl StructurePreview {
             self.camera = OrbitCamera::start();
             self.render_us = None;
         }
-        if response.dragged() {
-            let delta = response.drag_delta();
-            if delta != Vec2::ZERO {
+        let delta = response.drag_delta();
+        if delta != Vec2::ZERO {
+            if response.dragged_by(PointerButton::Primary) {
                 self.camera = self.camera.turned(-delta.x * Self::DEGREES_PER_POINT, delta.y * Self::DEGREES_PER_POINT);
+            } else if response.dragged_by(PointerButton::Secondary) {
+                let half = (rect.width().min(rect.height()) / 2.0).max(1.0);
+                self.camera = self.camera.panned(delta.x / half, delta.y / half);
             }
         }
         if response.contains_pointer() {
@@ -235,16 +240,21 @@ impl StructurePreview {
         painter.galley(pill.min + Self::PILL_PADDING, galley, faint);
     }
 
-    // "Drag to turn", a drawn dot, then "Scroll to zoom", at the bottom left.
+    // "Drag to turn", "Scroll to zoom" and "Right-drag to pan" at the bottom left, with a drawn dot between parts.
     fn paint_hint(painter: &egui::Painter, rect: Rect) {
         let faint = <color::TextFaint as ColorToken>::VALUE;
         let centre = rect.bottom() - Self::HINT_INSET.y - TypeSize::Caption.line_height() / 2.0;
-        let drag = Text::message(StratumMessage::PreviewHintDrag);
-        let at = pos2(rect.left() + Self::HINT_INSET.x, centre);
-        let drag = Draw::text(painter, at, Align2::LEFT_CENTER, &drag, Self::TIME, faint, TextFit::Line);
-        MetaSeparator::paint(painter, pos2(drag.right() + Self::HINT_GAP + MetaSeparator::SIDE / 2.0, centre));
-        let zoom = Text::message(StratumMessage::PreviewHintZoom);
-        let at = pos2(drag.right() + 2.0 * Self::HINT_GAP + MetaSeparator::SIDE, centre);
-        Draw::text(painter, at, Align2::LEFT_CENTER, &zoom, Self::TIME, faint, TextFit::Line);
+        let parts = [StratumMessage::PreviewHintDrag, StratumMessage::PreviewHintZoom, StratumMessage::PreviewHintPan];
+        let mut left = rect.left() + Self::HINT_INSET.x;
+        for (index, part) in parts.into_iter().enumerate() {
+            if index > 0 {
+                MetaSeparator::paint(painter, pos2(left + Self::HINT_GAP + MetaSeparator::SIDE / 2.0, centre));
+                left += 2.0 * Self::HINT_GAP + MetaSeparator::SIDE;
+            }
+            let text = Text::message(part);
+            let drawn =
+                Draw::text(painter, pos2(left, centre), Align2::LEFT_CENTER, &text, Self::TIME, faint, TextFit::Line);
+            left = drawn.right();
+        }
     }
 }
