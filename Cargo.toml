@@ -3,7 +3,7 @@ resolver = "3"
 members = ["src/core", "src/ui", "src/tools", "src/amml"]
 
 [workspace.package]
-version = "26.71.1"
+version = "26.71.2"
 edition = "2024"
 rust-version = "1.98"
 authors = ["Charles R. Portwood II"]
@@ -25,14 +25,14 @@ curia = "=0.2.2"
 hcl-rs = "=0.19.8"
 windows = "0.62.2"
 # AMML and the mod manager at release tag 26.71.1
-amml-api = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.1" }
-amml-ui = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.1" }
-amml-i18n = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.1" }
-amml-i18n-tool = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.1" }
-amml-ui-rules = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.1" }
-amm-abi = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.1" }
-amm-client = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.1", default-features = false }
-amm-core = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.1" }
+amml-api = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.2" }
+amml-ui = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.2" }
+amml-i18n = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.2" }
+amml-i18n-tool = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.2" }
+amml-ui-rules = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.2" }
+amm-abi = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.3" }
+amm-client = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.3", default-features = false }
+amm-core = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.3" }
 stratum-core = { path = "src/core" }
 stratum-ui = { path = "src/ui" }
 stratum-tools = { path = "src/tools" }

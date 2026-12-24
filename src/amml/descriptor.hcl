@@ -1,7 +1,7 @@
 namespace    = "alaydriem"
 name         = "stratum"
 display_name = "Stratum"
-version      = "26.71.1"
+version      = "26.71.2"
 author       = "Alaydriem"
 config_path  = "config.hcl"
 
