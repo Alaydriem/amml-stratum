@@ -12,14 +12,14 @@ use amml_ui::widget::{
 use egui::{Align2, Color32, Context, Id, LayerId, Order, Painter, Rect, Vec2, pos2, vec2};
 use stratum_core::services::HudInput;
 use stratum_core::structs::easy_place::EasyPlaceNotice;
-use stratum_core::structs::hud::{HudControl, HudMode, HudState};
+use stratum_core::structs::hud::{HudControl, HudCorner, HudMode, HudState};
 use stratum_core::structs::marker::OpacityStep;
 use stratum_core::structs::snapshot::HudRow;
 
 use crate::message::StratumMessage;
 use crate::views::{HudBuildCard, StratumId};
 
-// The HUD card at the bottom right of the screen: the active marker, its layer readout, its status chips and
+// The HUD card in the configured corner of the screen: the active marker, its layer readout, its status chips and
 // the keys. Quick mode shows the fixed keys; Full mode shows the control carousel. Display only. The texts, the
 // chips and every measured width are built again only when the row, the key state or the pixels per point
 // change; a frame paints from them. While a build runs or has ended, the build card takes its place.
@@ -57,10 +57,11 @@ pub struct HudCard {
 impl HudCard {
     /// Paper: Stratum, `Stratum · 16 HUD · quick mode`, node "Build HUD": the card width.
     pub(crate) const WIDTH: f32 = 344.0;
-    /// Paper: Stratum, `Stratum · 16 HUD · quick mode`: the gap from the card to the right edge of the screen.
-    pub(crate) const RIGHT: f32 = 32.0;
-    /// Paper: Stratum, `Stratum · 16 HUD · quick mode`: the gap from the card to the bottom edge of the screen.
-    pub(crate) const BOTTOM: f32 = 40.0;
+    /// Paper: Stratum, `Stratum · 16 HUD · quick mode`: the gap from the card to the side of the screen.
+    const SIDE: f32 = 32.0;
+    /// Paper: Stratum, `Stratum · 16 HUD · quick mode`: the gap from the card to the bottom edge of the
+    /// screen, and to the top edge in a top corner.
+    const EDGE: f32 = 40.0;
     /// Paper: Stratum, `Stratum · 16 HUD · quick mode`: the padding at the left and right of every section.
     pub(crate) const PAD_X: f32 = 16.0;
     /// Paper: Stratum, `Stratum · 16 HUD · quick mode`, header: the padding above the row.
@@ -158,7 +159,7 @@ impl HudCard {
     // Paints the build card when the state has a build to show, with or without a marker row. None when it has not.
     pub fn show_build(&mut self, ctx: &Context, state: &HudState) -> Option<Rect> {
         let build = state.build.as_ref().filter(|row| HudBuildCard::shows(row))?;
-        Some(self.build.show(ctx, build))
+        Some(self.build.show(ctx, build, state.corner))
     }
 
     // Paints the card over the screen and returns its rect.
@@ -170,7 +171,6 @@ impl HudCard {
         if self.measured_at != ctx.pixels_per_point() {
             self.measure(ctx);
         }
-        let screen = ctx.content_rect();
         let height = Self::header_height()
             + Self::readout_height()
             + self.chips_height
@@ -179,10 +179,7 @@ impl HudCard {
                 HudMode::Quick => Self::quick_height(),
                 HudMode::Full => self.full_height(),
             };
-        let rect = Rect::from_min_size(
-            pos2(screen.right() - Self::RIGHT - Self::WIDTH, screen.bottom() - Self::BOTTOM - height),
-            vec2(Self::WIDTH, height),
-        );
+        let rect = Self::place(ctx.content_rect(), state.corner, height);
         let layer = LayerId::new(Order::Background, Id::unique(StratumId::HudCard));
         let painter = ctx.layer_painter(layer).with_clip_rect(rect);
         let line = <color::LineOverlay as ColorToken>::VALUE;
@@ -199,6 +196,18 @@ impl HudCard {
             HudMode::Full => self.paint_full(&painter, rect, top),
         }
         rect
+    }
+
+    // The rect of a card `height` high in a corner of `screen`. The card grows away from its corner.
+    pub(crate) fn place(screen: Rect, corner: HudCorner, height: f32) -> Rect {
+        let left = screen.left() + Self::SIDE;
+        let above = screen.bottom() - Self::EDGE - height;
+        let min = match corner {
+            HudCorner::BottomRight => pos2(screen.right() - Self::SIDE - Self::WIDTH, above),
+            HudCorner::BottomLeft => pos2(left, above),
+            HudCorner::TopLeft => pos2(left, screen.top() + Self::EDGE),
+        };
+        Rect::from_min_size(min, vec2(Self::WIDTH, height))
     }
 
     fn rebuild(&mut self, hud: &HudRow, state: &HudState) {

@@ -6,7 +6,7 @@ use amm_core::structs::lease::AcquireOutcome;
 use amm_core::structs::registry::ModIndex;
 use amml_api::{Area, InputBlocks};
 use stratum_core::structs::action::LibraryAction;
-use stratum_core::structs::hud::HudMode;
+use stratum_core::structs::hud::{HudCorner, HudMode};
 
 use crate::support::{CoreSession, GhostScene, GhostSeen, Hud, Leases, Markers, PickerGuard};
 
@@ -793,6 +793,19 @@ fn the_mode_key_switches_the_hud_to_full_and_back() {
     FakeTable::push_event(Hud::press(ManagerSession::HUD_MODE_ACTION));
     session.tick(&CoreSession::in_world());
     assert_eq!(Hud::state(&session).mode, HudMode::Quick);
+}
+
+#[test]
+fn a_changed_hud_corner_moves_the_card_on_the_next_tick() {
+    let session = CoreSession::new();
+    Markers::place(&session);
+    assert_eq!(Hud::state(&session).corner, HudCorner::BottomRight);
+
+    FakeTable::set_config("hud {\n  corner = \"top_left\"\n}\n");
+    FakeTable::push_event(ModEvent::SettingsChanged { paths: 1 });
+    session.tick(&CoreSession::in_world());
+
+    assert_eq!(Hud::state(&session).corner, HudCorner::TopLeft);
 }
 
 #[test]

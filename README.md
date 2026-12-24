@@ -84,6 +84,7 @@ Settings are in the mod manager panel and saved to `config.hcl` in the mod's con
 | | `hud_up` / `hud_down` | `"Up"` / `"Down"` | HUD up / down |
 | | `hud_left` / `hud_right` | `"Left"` / `"Right"` | HUD left / right |
 | | `hud_mode` | `"F10"` | Change the HUD mode |
+| `hud` | `corner` | `"bottom_right"` | Corner of the screen that shows the HUD card: `bottom_right`, `bottom_left` or `top_left` |
 | `library` | `max_structures` | `4096` | Most structures (`16`–`65536`). Imports past this are refused |
 | | `max_projects` | `512` | Most projects (`1`–`4096`) |
 | `markers` | `max_per_world` | `256` | Most markers per world (`1`–`4096`) |

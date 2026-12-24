@@ -11,7 +11,7 @@ use stratum_core::structs::build::{
 };
 use stratum_core::structs::frame::FrameStatus;
 use stratum_core::structs::ghost::GhostReport;
-use stratum_core::structs::hud::{HudControl, HudKey, HudMode};
+use stratum_core::structs::hud::{HudControl, HudCorner, HudKey, HudMode};
 use stratum_core::structs::import::ImportFailure;
 use stratum_core::structs::layout::LayoutIssue;
 use stratum_core::structs::library::{ProjectId, ProjectKind, StructureId};
@@ -263,6 +263,17 @@ fn a_full_marker_set_refuses_with_a_notice() {
     Scene::place(&mut controller, "Second");
     assert_eq!(controller.snapshot().markers.len(), 1);
     assert!(matches!(Scene::notices(&controller)[0], ImportNotice::MarkerRefused(_)));
+}
+
+#[test]
+fn the_configured_hud_corner_applies_from_the_start() {
+    let data = tempfile::tempdir().unwrap();
+    let mut config = StratumConfig::default();
+    config.hud.corner = HudCorner::TopLeft;
+
+    let controller = StratumController::new(data.path().to_path_buf(), config, false);
+
+    assert_eq!(controller.hud_state().corner, HudCorner::TopLeft);
 }
 
 #[test]

@@ -9,7 +9,7 @@ use super::{
     LayoutSolver, LibraryService, LibraryStore, MarkerService, MarkerStore, MaterialCounter, MaterialsWorker,
     PlaceNeeds, StoreWriter, StructureCache,
 };
-use crate::config::{GhostConfig, ImportConfig, StratumConfig};
+use crate::config::{GhostConfig, HudConfig, ImportConfig, StratumConfig};
 use crate::errors::{ImportBusy, LibraryError, MarkerError, StoreError, StructureError};
 use crate::structs::action::{BuildAction, HudAction, LibraryAction, MaterialScope};
 use crate::structs::build::{
@@ -234,7 +234,7 @@ impl StratumController {
             ghost_loaded: HashMap::new(),
             ghost_in_flight: HashSet::new(),
             ghost_failed: HashSet::new(),
-            hud: HudState::new(),
+            hud: HudState { corner: config.hud.corner, ..HudState::new() },
             easy_place: EasyPlaceService::new(config.easy_place.clone()),
             place_needs: None,
             easy_place_notice: None,
@@ -376,7 +376,13 @@ impl StratumController {
         }
     }
 
-    // Where the HUD keys stand.
+    // Moves the HUD card to the configured corner. The keys stay where they stand.
+    pub fn set_hud_config(&mut self, config: HudConfig) {
+        self.hud.corner = config.corner;
+        self.config.hud = config;
+    }
+
+    // Where the HUD keys stand and where the card is drawn.
     pub fn hud_state(&self) -> HudState {
         HudState { build: self.build.hud_row(self.status.time_seconds), ..self.hud.clone() }
     }

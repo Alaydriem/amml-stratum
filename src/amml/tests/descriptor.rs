@@ -97,6 +97,7 @@ fn descriptor_passes_the_manager_checker() {
                     "keys.hud_mode",
                 ],
             ),
+            ("hud", vec!["hud.corner"]),
             ("library", vec!["library.max_structures", "library.max_projects", "markers.max_per_world"]),
             ("import", vec!["import.max_file_mb", "import.inbox_poll_seconds"]),
             ("memory", vec!["cache.budget_mb", "preview.texture_cache", "preview.max_quads"]),
@@ -140,7 +141,7 @@ fn open_library_is_keybind_index_0() {
 }
 
 #[test]
-fn only_the_key_telemetry_preview_and_ghost_settings_apply_live() {
+fn only_the_key_hud_telemetry_preview_and_ghost_settings_apply_live() {
     let descriptor = Checker::manager().parse(DESCRIPTOR).expect("the descriptor parses and checks");
 
     let live: Vec<_> = descriptor
@@ -160,6 +161,7 @@ fn only_the_key_telemetry_preview_and_ghost_settings_apply_live() {
             ("keys.hud_left", ApplyMode::Live),
             ("keys.hud_right", ApplyMode::Live),
             ("keys.hud_mode", ApplyMode::Live),
+            ("hud.corner", ApplyMode::Live),
             ("preview.texture_cache", ApplyMode::Live),
             ("preview.max_quads", ApplyMode::Live),
             ("ghost.miniature", ApplyMode::Live),

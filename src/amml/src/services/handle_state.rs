@@ -56,6 +56,7 @@ impl HandleState {
         if let Some(config) = self.session.take_changed_config() {
             self.shared.reconfigure_preview(&config.preview);
             self.controller.set_ghost_config(config.ghost);
+            self.controller.set_hud_config(config.hud);
         }
         for _ in 0..SharedUi::ACTION_CAPACITY {
             let Some(action) = self.shared.next_action() else { break };

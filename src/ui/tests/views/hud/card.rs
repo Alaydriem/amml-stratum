@@ -4,7 +4,7 @@ use egui::epaint::ClippedShape;
 use egui::{Context, Pos2, RawInput, Rect, vec2};
 use stratum_core::services::HudInput;
 use stratum_core::structs::easy_place::EasyPlaceNotice;
-use stratum_core::structs::hud::{HudControl, HudMode, HudState};
+use stratum_core::structs::hud::{HudControl, HudCorner, HudMode, HudState};
 use stratum_core::structs::marker::Rotation;
 use stratum_core::structs::material::ItemId;
 use stratum_core::structs::snapshot::HudRow;
@@ -43,7 +43,7 @@ impl CardPass {
     }
 
     fn full(control: HudControl) -> HudState {
-        HudState { mode: HudMode::Full, control, build: None }
+        HudState { mode: HudMode::Full, control, ..HudState::new() }
     }
 
     // The shapes of the second frame, so fonts have settled, and the card's rect.
@@ -79,6 +79,29 @@ fn card_shows_layer_of_layers() {
     assert!(CardPass::has(&shapes, "Main hall · 1 of 4"));
     assert_eq!((rect.right(), rect.bottom()), (1920.0 - 32.0, 1080.0 - 40.0), "bottom right of the screen");
     assert_eq!(rect.width(), 344.0);
+}
+
+#[test]
+fn card_sits_in_the_configured_corner() {
+    let at = |corner| CardPass::draw(&CardPass::row(), &HudState { corner, ..CardPass::quick() }).1;
+
+    let right = at(HudCorner::BottomRight);
+    assert_eq!((right.right(), right.bottom()), (1920.0 - 32.0, 1080.0 - 40.0));
+    let left = at(HudCorner::BottomLeft);
+    assert_eq!((left.left(), left.bottom()), (32.0, 1080.0 - 40.0));
+    let top = at(HudCorner::TopLeft);
+    assert_eq!((top.left(), top.top()), (32.0, 40.0));
+    assert_eq!((left.size(), top.size()), (right.size(), right.size()), "the corner changes the place only");
+}
+
+#[test]
+fn a_mode_change_keeps_the_top_left_card_in_its_corner() {
+    let corner = HudCorner::TopLeft;
+    let (_, quick) = CardPass::draw(&CardPass::row(), &HudState { corner, ..CardPass::quick() });
+    let (_, full) = CardPass::draw(&CardPass::row(), &HudState { corner, ..CardPass::full(HudControl::Layer) });
+
+    assert_ne!(quick.height(), full.height(), "the modes have different heights");
+    assert_eq!(quick.min, full.min);
 }
 
 #[test]

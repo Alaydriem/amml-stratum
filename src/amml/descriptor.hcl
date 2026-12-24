@@ -122,6 +122,22 @@ section "keys" {
   }
 }
 
+section "hud" {
+  title = "HUD"
+
+  field "hud.corner" {
+    label   = "Position"
+    help    = "The corner of the screen that shows the HUD card"
+    kind    = { enum = { options = [
+      { value = "bottom_right", label = "Bottom right" },
+      { value = "bottom_left", label = "Bottom left" },
+      { value = "top_left", label = "Top left" },
+    ] } }
+    default = "bottom_right"
+    apply   = "Live"
+  }
+}
+
 section "library" {
   title = "Library"
 

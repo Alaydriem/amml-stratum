@@ -6,7 +6,7 @@ use amml_ui::tokens::{ColorToken, color};
 use egui::epaint::ClippedShape;
 use egui::{Context, Pos2, RawInput, Rect, vec2};
 use stratum_core::structs::build::{BuildPhase, BuildStopReason};
-use stratum_core::structs::hud::HudState;
+use stratum_core::structs::hud::{HudCorner, HudState};
 use stratum_core::structs::marker::Rotation;
 use stratum_core::structs::snapshot::{BuildRow, HudRow};
 use stratum_ui::views::HudCard;
@@ -39,8 +39,11 @@ impl BuildPass {
     }
 
     fn draw(row: BuildRow) -> (Vec<ClippedShape>, Rect) {
-        let mut state = HudState::new();
-        state.build = Some(Arc::new(row));
+        Self::draw_in(row, HudCorner::BottomRight)
+    }
+
+    fn draw_in(row: BuildRow, corner: HudCorner) -> (Vec<ClippedShape>, Rect) {
+        let state = HudState { corner, build: Some(Arc::new(row)), ..HudState::new() };
         let ctx = Context::default();
         Theme::install(&ctx, FontSource::BuiltIn);
         let mut card = HudCard::new();
@@ -76,6 +79,39 @@ fn the_hud_card_shows_phase_layer_blocks_and_time() {
     assert!(!BuildPass::has(&shapes, "Castle"), "the build card takes the place of the marker card");
     assert_eq!((rect.right(), rect.bottom()), (1920.0 - 32.0, 1080.0 - 40.0), "bottom right of the screen");
     assert_eq!(rect.width(), 344.0);
+}
+
+#[test]
+fn the_build_card_sits_in_the_configured_corner() {
+    let at = |corner| BuildPass::draw_in(BuildFixture::running(BuildPhase::Building), corner).1;
+
+    let left = at(HudCorner::BottomLeft);
+    assert_eq!((left.left(), left.bottom()), (32.0, 1080.0 - 40.0));
+    let top = at(HudCorner::TopLeft);
+    assert_eq!((top.left(), top.top()), (32.0, 40.0));
+}
+
+#[test]
+fn a_build_that_starts_and_ends_keeps_the_card_in_its_corner() {
+    let ctx = Context::default();
+    Theme::install(&ctx, FontSource::BuiltIn);
+    let mut card = HudCard::new();
+    let mut draw = |build: Option<BuildRow>| {
+        let state = HudState { corner: HudCorner::TopLeft, build: build.map(Arc::new), ..HudState::new() };
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1920.0, 1080.0));
+        let mut rect = Rect::NOTHING;
+        let input = RawInput { screen_rect: Some(screen), ..RawInput::default() };
+        let mut output = ctx.run_ui(input, |ui| rect = card.show(ui.ctx(), &BuildPass::marker(), &state));
+        output.textures_delta.clear();
+        rect.min
+    };
+
+    let before = draw(None);
+    let during = draw(Some(BuildFixture::running(BuildPhase::Building)));
+    let after = draw(None);
+
+    assert_eq!((before.x, before.y), (32.0, 40.0));
+    assert_eq!((during, after), (before, before));
 }
 
 #[test]

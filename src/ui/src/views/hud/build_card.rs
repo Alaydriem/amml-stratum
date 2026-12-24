@@ -10,13 +10,14 @@ use amml_ui::tokens::{ColorToken, SpacingToken, color, spacing};
 use amml_ui::widget::{Chip, ChipKind, ChipSize, ChipTone, KeyCap, KeyCapLabel, KeyCapSize};
 use egui::{Align2, Color32, Context, Id, LayerId, Order, Painter, Rect, Vec2, pos2, vec2};
 use stratum_core::structs::build::{BuildPhase, BuildStopReason};
+use stratum_core::structs::hud::HudCorner;
 use stratum_core::structs::snapshot::BuildRow;
 
 use crate::message::StratumMessage;
 use crate::presenter::{BuildTime, DigitGroups};
 use crate::views::{HudCard, StratumId};
 
-// The HUD card of a build, at the bottom right of the screen where the marker card is: the structure and the phase,
+// The HUD card of a build, in the corner of the screen where the marker card is: the structure and the phase,
 // the layer, the blocks placed with a progress bar, the time left and the rate, and the keys that pause and stop.
 // Display only. The texts, the chips and their widths are built again only when the row or the pixels per point
 // change; a frame paints from them.
@@ -79,17 +80,13 @@ impl HudBuildCard {
     }
 
     // Paints the card over the screen and returns its rect.
-    pub fn show(&mut self, ctx: &Context, row: &Arc<BuildRow>) -> Rect {
+    pub fn show(&mut self, ctx: &Context, row: &Arc<BuildRow>, corner: HudCorner) -> Rect {
         self.rebuild(row);
         if self.measured_at != ctx.pixels_per_point() {
             self.measure(ctx);
         }
-        let screen = ctx.content_rect();
         let height = HudCard::header_height() + Self::readout_height() + self.chips_height + self.keys_height();
-        let rect = Rect::from_min_size(
-            pos2(screen.right() - HudCard::RIGHT - HudCard::WIDTH, screen.bottom() - HudCard::BOTTOM - height),
-            vec2(HudCard::WIDTH, height),
-        );
+        let rect = HudCard::place(ctx.content_rect(), corner, height);
         let layer = LayerId::new(Order::Background, Id::unique(StratumId::HudCard));
         let painter = ctx.layer_painter(layer).with_clip_rect(rect);
         let line = <color::LineOverlay as ColorToken>::VALUE;
