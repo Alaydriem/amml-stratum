@@ -83,6 +83,14 @@ impl HandleState {
         }
         self.shared.publish(self.controller.snapshot());
         self.ghost.publish(self.controller.ghost_frame());
+        self.sync_deck();
+    }
+
+    // The deck keys show the card row of this tick's snapshot, while the HUD keys are live.
+    fn sync_deck(&mut self) {
+        let snapshot = self.controller.snapshot();
+        let hud = snapshot.hud.as_ref().filter(|_| self.session.hud_shown());
+        self.session.sync_deck(hud, self.controller.markers_locked());
     }
 
     // Holds the Hud lease for an active marker, then applies the HUD keys that arrived while it was held. The card
@@ -93,9 +101,21 @@ impl HandleState {
         while let Some(key) = self.session.next_hud_key() {
             self.controller.hud_key(key);
         }
+        self.apply_deck_presses();
         self.controller.set_hud_held(self.session.hud_keys_held());
         self.shared.publish_hud(self.session.hud_shown().then_some(self.controller.hud_state()));
         self.sync_use_gate();
+    }
+
+    // A deck press goes straight to the marker: the HUD's mode and carousel do not move.
+    fn apply_deck_presses(&mut self) {
+        while let Some(press) = self.session.next_deck_press() {
+            let snapshot = self.controller.snapshot();
+            let locked = self.controller.markers_locked();
+            if let Some(action) = self.session.deck_action(press, snapshot.hud.as_ref(), locked) {
+                self.controller.apply_hud(action);
+            }
+        }
     }
 
     // The use path follows the Hud lease: the same rule as the HUD keys. When the gate closes, the hold in
@@ -295,6 +315,8 @@ impl HandleState {
         let mut cleared = GhostFrame::new();
         cleared.clear_all = true;
         self.ghost.publish(&cleared);
+        // no tick follows, so the deck keys are turned off here, after the ghost is gone
+        self.session.sync_deck(None, false);
     }
 
     // Stops the controller within its bounded budget. The session unregisters when the state drops.

@@ -1,9 +1,12 @@
+pub mod deck;
 pub mod dialog_seen;
 pub mod easy_place;
 pub mod fake;
 pub mod ghost;
 pub mod hud;
+pub mod keys;
 pub mod leases;
+pub mod live_marker;
 pub mod logged_line;
 pub mod markers;
 pub mod picker_guard;
@@ -11,12 +14,15 @@ pub mod render_rig;
 pub mod session;
 pub mod stratum_rig;
 
+pub use deck::Deck;
 pub use dialog_seen::DialogSeen;
 pub use easy_place::EasyPlace;
 pub use fake::{FakeBuildCore, FakeBuildWorld, FakeCoreHolder, FakeDialog, FakeUseCore, FakeWorld};
 pub use ghost::{GhostScene, GhostSeen};
 pub use hud::Hud;
+pub use keys::Keys;
 pub use leases::Leases;
+pub use live_marker::LiveMarker;
 pub use logged_line::LoggedLine;
 pub use markers::Markers;
 pub use picker_guard::PickerGuard;

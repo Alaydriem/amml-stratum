@@ -1,6 +1,7 @@
 pub mod api_client_source;
 pub mod block_change_queue;
 pub mod close_reason;
+pub mod deck_controls;
 pub mod file_dialog;
 pub mod frame;
 #[cfg(feature = "gate")]
@@ -23,6 +24,7 @@ pub mod world_key_reader;
 pub use api_client_source::ApiClientSource;
 pub use block_change_queue::BlockChangeQueue;
 pub use close_reason::CloseReason;
+pub use deck_controls::DeckControls;
 pub use file_dialog::FileDialog;
 pub use frame::{FrameMeter, FrameRouter, FrameStatusReader};
 #[cfg(feature = "gate")]

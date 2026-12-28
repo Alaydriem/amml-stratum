@@ -387,6 +387,11 @@ impl StratumController {
         HudState { build: self.build.hud_row(self.status.time_seconds), ..self.hud.clone() }
     }
 
+    // True while the markers must not move, turn or switch, as during a build.
+    pub fn markers_locked(&self) -> bool {
+        self.markers.as_ref().is_some_and(MarkerService::is_locked)
+    }
+
     // Applies a key action to the active marker. Without an active marker nothing happens. The
     // change is saved by the next marker save.
     pub fn apply_hud(&mut self, action: HudAction) {

@@ -1,4 +1,5 @@
 mod block_change_queue;
+mod deck_controls;
 mod frame;
 #[cfg(feature = "gate")]
 mod gate_runner;

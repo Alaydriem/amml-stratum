@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use amm_client::control::ControlId;
 use amm_client::link::{EventDrain, ManagerLink};
 use amm_core::errors::LinkError;
 use amm_core::structs::descriptor::Capability;
@@ -8,10 +9,12 @@ use amm_core::structs::event::{KeybindPhase, ModEvent};
 use amm_core::structs::lease::AcquireOutcome;
 use amml_api::{Ctx, Input, InputBlocks};
 use stratum_core::config::StratumConfig;
+use stratum_core::structs::action::HudAction;
 use stratum_core::structs::frame::FrameStatus;
 use stratum_core::structs::hud::HudKey;
+use stratum_core::structs::snapshot::HudRow;
 
-use super::{CloseReason, FrameRouter, SharedUi};
+use super::{CloseReason, DeckControls, FrameRouter, SharedUi};
 
 // The registration with the mod manager, on the game thread. It turns the manager's events into opening and
 // closing the library, and holds the Overlay lease, the Input lease and the free cursor exactly while it is open.
@@ -19,8 +22,8 @@ use super::{CloseReason, FrameRouter, SharedUi};
 // lease while the ghost has a marker to draw, and the Hud lease while a marker is active with no game screen, no
 // library and no input lease of another mod that blocks real input. A lease that is suspended, revoked or denied is asked for again
 // `WORLD_DRAW_RETRY_SECONDS` or `HUD_RETRY_SECONDS` later, or at once on a resume. The HUD keybinds are live
-// only while the Hud lease is held; their presses wait in a bounded queue for the tick. It reads the config
-// again on each SettingsChanged and hands it to the tick.
+// only while the Hud lease is held; their presses, and those of the deck keys, wait in bounded queues for the
+// tick. It reads the config again on each SettingsChanged and hands it to the tick.
 pub struct ManagerSession {
     link: ManagerLink,
     // the loader's input service, which tells the leases of the other mods
@@ -43,6 +46,9 @@ pub struct ManagerSession {
     // One bit per HUD keybind action whose press came while the Hud lease was held and whose release has not.
     // Emptied when the lease goes.
     hud_held: u8,
+    controls: DeckControls,
+    // Deck key presses, with their dial step, since the tick last took them, at most `EventDrain::CAPACITY`.
+    deck_presses: VecDeque<(ControlId, i8)>,
     // The earliest game time the WorldDraw lease is asked for again.
     world_draw_retry_at: f64,
     // A denial was logged and no grant came since, so a repeated denial stays quiet.
@@ -97,6 +103,8 @@ impl ManagerSession {
             is_hud_denial_logged: false,
             hud_keys: VecDeque::with_capacity(EventDrain::CAPACITY),
             hud_held: 0,
+            controls: DeckControls::new(),
+            deck_presses: VecDeque::with_capacity(EventDrain::CAPACITY),
             world_draw_retry_at: f64::NEG_INFINITY,
             is_denial_logged: false,
             is_world_draw_revoked: false,
@@ -199,6 +207,12 @@ impl ManagerSession {
                 }
             }
             ModEvent::Keybind { action, phase: KeybindPhase::Released } => self.hud_held &= !Self::hud_bit(action),
+            // the deck keys are live exactly while the HUD keys are
+            ModEvent::Control { control, step } if self.holds_hud => {
+                if self.deck_presses.len() < EventDrain::CAPACITY {
+                    self.deck_presses.push_back((ControlId(control), step));
+                }
+            }
             ModEvent::Suspended { capability: Capability::Hud, .. } => {
                 self.lose_hud(status.time_seconds, CloseReason::Suspended);
             }
@@ -276,6 +290,22 @@ impl ManagerSession {
         self.hud_keys.pop_front()
     }
 
+    // The oldest deck key press the tick has not handled.
+    pub fn next_deck_press(&mut self) -> Option<(ControlId, i8)> {
+        self.deck_presses.pop_front()
+    }
+
+    // The change a deck press makes to the marker of `hud`, the card row while the HUD keys are live.
+    pub fn deck_action(&self, press: (ControlId, i8), hud: Option<&HudRow>, locked: bool) -> Option<HudAction> {
+        let (control, step) = press;
+        self.controls.action(control, step, hud, locked)
+    }
+
+    // Brings the deck keys up to date; only what changed is sent.
+    pub fn sync_deck(&mut self, hud: Option<&HudRow>, locked: bool) {
+        self.controls.sync(&self.link, hud, locked);
+    }
+
     // Holds the Hud lease exactly while a marker is active, the game is in a world with no game screen and no
     // library, no other mod holds an input lease that blocks real input and the mod is enabled. Anything else gives it
     // back at once, which also drops the queued keys. A lease of another mod that blocks no real input (one that only
@@ -290,6 +320,7 @@ impl ManagerSession {
             && !self.input.held_by_others().is_some_and(|held| held.blocks != InputBlocks::NONE);
         if !live {
             self.hud_keys.clear();
+            self.deck_presses.clear();
             self.hud_held = 0;
             if std::mem::take(&mut self.holds_hud) {
                 self.link.release(Capability::Hud);
@@ -325,6 +356,7 @@ impl ManagerSession {
     fn lose_hud(&mut self, now: f64, reason: CloseReason) {
         self.hud_retry_at = now + Self::HUD_RETRY_SECONDS;
         self.hud_keys.clear();
+        self.deck_presses.clear();
         self.hud_held = 0;
         if !std::mem::take(&mut self.holds_hud) {
             return;
@@ -465,6 +497,7 @@ impl ManagerSession {
             self.link.release(Capability::WorldDraw);
         }
         self.hud_keys.clear();
+        self.deck_presses.clear();
         self.hud_held = 0;
         if std::mem::take(&mut self.holds_hud) {
             self.link.release(Capability::Hud);
