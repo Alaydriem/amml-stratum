@@ -13,6 +13,7 @@ use stratum_core::structs::ghost::{
     GhostBlockEntity, GhostBlockEntityTable, GhostBorderLook, GhostBorderQuad, GhostCellState, GhostDraw, GhostJob,
     GhostJobMode, SlotBuilt,
 };
+use stratum_core::structs::marker::Rotation;
 
 use crate::ghost::{
     BlockActorCell, BlockActorKey, BlockActorPool, BlockResolver, CellStateMap, ChunkLoadReader, GroupTracker,
@@ -246,6 +247,7 @@ impl GhostRenderer {
             report.default_state_blocks = default_state;
             report.palette_resolved = *palette_resolved;
             report.build_us = *build_us;
+            report.build_us_sum = *build_us;
             report.draw_us_sum = draw_us;
             report.draw_frames = 1;
             report.draw_us_max = draw_us;
@@ -727,7 +729,7 @@ impl GhostRenderer {
         match self.group.step(job) {
             GroupStep::Ignore => return,
             GroupStep::Repeat => {
-                self.built.push(answer(self.group.bytes(), true));
+                self.built.push(answer(self.group.bytes(job.slot), true));
                 return;
             }
             GroupStep::RepeatFinish => {
@@ -737,7 +739,7 @@ impl GhostRenderer {
             GroupStep::Apply => {}
         }
         let Some(mesher) = mesher.filter(|_| self.usable) else {
-            self.group.drop_build();
+            self.group.drop_build(job.slot);
             self.built.push(answer(0, false));
             return;
         };
@@ -756,7 +758,7 @@ impl GhostRenderer {
             return;
         }
         let start = Instant::now();
-        let finished = match self.group.take() {
+        let finished = match self.group.take(job.slot) {
             Some(group) => mesher.finish(group),
             None => Err(ApiError::Stale),
         };
@@ -780,7 +782,7 @@ impl GhostRenderer {
                 curia::info!("ghost group uploaded", { slot: job.slot, quads: built.quads, us: us });
             }
             Err(error) => {
-                self.group.drop_build();
+                self.group.drop_build(job.slot);
                 curia::info!("ghost group failed", {
                     slot: job.slot,
                     group_serial: job.group_serial,
@@ -799,7 +801,7 @@ impl GhostRenderer {
         let offset = BlockPos { x, y, z };
         let options = self.options(job, alpha);
         let grid = Self::grid(job, self.blocks.handles());
-        let appended = match self.group.group_mut() {
+        let appended = match self.group.group_mut(job.slot) {
             Some(group) => mesher.append(group, &grid, offset, &options),
             None => Err(ApiError::Stale),
         };
@@ -809,18 +811,18 @@ impl GhostRenderer {
                 self.cells_built += cells;
                 let bytes =
                     u64::from(cells) * Self::QUADS_PER_CELL * Self::VERTICES_PER_QUAD * Self::GPU_BYTES_PER_VERTEX;
-                self.group.appended(bytes);
-                self.built.push(answer(self.group.bytes(), true));
+                self.group.appended(job.slot, bytes);
+                self.built.push(answer(self.group.bytes(job.slot), true));
             }
             Err(error) => {
-                self.group.drop_build();
+                self.group.drop_build(job.slot);
                 curia::info!("ghost group failed", {
                     slot: job.slot,
                     group_serial: job.group_serial,
                     group_index: job.group_index,
                     reason: format!("append {error:?}")
                 });
-                self.built.push(answer(self.group.bytes(), false));
+                self.built.push(answer(self.group.bytes(job.slot), false));
             }
         }
     }
@@ -881,12 +883,12 @@ impl GhostRenderer {
             let ghost = self.slots.get(slot).copied().flatten();
             border_in_view |= self.lists_border(&draw);
             let Some(mesh) = ghost else { continue };
-            let back = |axis: usize| (draw.offset[axis] - 1) as f32 * draw.scale;
+            let [x, y, z] = draw.turn.turn_vector(draw.offset.map(|cells| (cells - 1) as f32 * draw.scale));
             let transform = Transform {
                 origin: BlockPos { x: draw.origin[0], y: draw.origin[1], z: draw.origin[2] },
-                offset: Vec3 { x: back(0), y: back(1), z: back(2) },
+                offset: Vec3 { x, y, z },
                 scale: draw.scale,
-                yaw_degrees: 0.0,
+                yaw_degrees: f32::from(draw.turn.degrees()),
             };
             match canvas.draw(mesh, transform) {
                 Ok(()) => drawn += 1,
@@ -951,9 +953,14 @@ impl GhostRenderer {
         Self::holds_border(&self.slot_border_quads, draw)
     }
 
+    // a full-size mesh of the current build; a mesh drawn turned stands in for the one being built and draws no border
+    // and no block-entity models
+    fn is_in_place(draw: &GhostDraw) -> bool {
+        (draw.scale - 1.0).abs() <= f32::EPSILON && draw.turn == Rotation::R0
+    }
+
     fn holds_border(slot_border_quads: &[Vec<GhostBorderQuad>], draw: &GhostDraw) -> bool {
-        (draw.scale - 1.0).abs() <= f32::EPSILON
-            && slot_border_quads.get(draw.slot as usize).is_some_and(|quads| !quads.is_empty())
+        Self::is_in_place(draw) && slot_border_quads.get(draw.slot as usize).is_some_and(|quads| !quads.is_empty())
     }
 
     // builds the merged border meshes again when the listing says the slots' border quads or the listed border slots
@@ -973,7 +980,7 @@ impl GhostRenderer {
         self.release_merged(Some(canvas));
         let Self { merge, colour_quads, slot_border_quads, .. } = self;
         let parts = take.draws().iter().filter_map(|draw| {
-            if (draw.scale - 1.0).abs() > f32::EPSILON {
+            if !Self::is_in_place(draw) {
                 return None;
             }
             let quads = slot_border_quads.get(draw.slot as usize)?;
@@ -1023,9 +1030,7 @@ impl GhostRenderer {
         let draws = take.draws();
         for index in &self.order[..count] {
             let Some(draw) = draws.get(*index as usize) else { continue };
-            if (draw.scale - 1.0).abs() > f32::EPSILON
-                || self.entity_cells.get(draw.slot as usize).is_none_or(Vec::is_empty)
-            {
+            if !Self::is_in_place(draw) || self.entity_cells.get(draw.slot as usize).is_none_or(Vec::is_empty) {
                 continue;
             }
             let base = std::array::from_fn(|axis| draw.origin[axis] + draw.offset[axis]);
@@ -1051,10 +1056,11 @@ impl GhostRenderer {
                 continue;
             }
             let size = self.sizes[slot];
-            let lo: [f32; 3] = std::array::from_fn(|axis| {
-                draw.origin[axis] as f32 - camera[axis] + draw.offset[axis] as f32 * draw.scale
-            });
-            let hi: [f32; 3] = std::array::from_fn(|axis| lo[axis] + size[axis] as f32 * draw.scale);
+            let near = draw.turn.turn_vector(draw.offset.map(|cells| cells as f32 * draw.scale));
+            let across = draw.turn.turn_vector(size.map(|cells| cells as f32 * draw.scale));
+            let start: [f32; 3] = std::array::from_fn(|axis| draw.origin[axis] as f32 - camera[axis] + near[axis]);
+            let lo: [f32; 3] = std::array::from_fn(|axis| start[axis] + across[axis].min(0.0));
+            let hi: [f32; 3] = std::array::from_fn(|axis| start[axis] + across[axis].max(0.0));
             if let Some(clip) = clip
                 && Self::outside(clip, lo, hi)
             {

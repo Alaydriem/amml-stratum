@@ -1,14 +1,16 @@
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::sync::Arc;
 
 use crate::config::GhostConfig;
-use crate::services::GhostSections;
+use crate::services::{GhostPace, GhostSections};
 use crate::structs::ghost::slot::Slot;
 use crate::structs::ghost::slot::state::SlotState;
 use crate::structs::ghost::{
     GhostBuild, GhostDraw, GhostFrame, GhostJob, GhostJobMode, GhostPalette, GhostReport, MiniatureGroups, SectionKey,
     SectionPart,
 };
+use crate::structs::marker::Rotation;
 
 // Decides which wanted sections hold a mesh slot, which jobs run this frame and which slots go.
 //
@@ -28,20 +30,23 @@ use crate::structs::ghost::{
 // drawn, which is how the mini ghost stays built while the view hides it.
 //
 // A `MiniatureGroup` key is built by one Append job per member section and then one Finish job, with
-// one job in flight. `building` names the one slot whose group builds, so at most one group is
-// built at a time; it is bounded by one slot and emptied when that slot is released, retired or
-// reset. The next job of a group goes out only after the last was answered; a job that waits
+// one job in flight for each group. `building` names the slots whose groups build, at most
+// `MAX_BUILDING_GROUPS`; a slot leaves it when it is finished, released, retired or reset. The next job of a group goes out only after the last was answered; a job that waits
 // `PENDING_PLANS` plans is handed out again, and one that waits twice at the same index starts the
 // group build again at index 0 under a new `group_serial` (`Slot::group_expiries`).
 //
+// The keys of the mini ghost come first in the wanted list, so they keep their slots when the budget is
+// tight, but their jobs go out after those of the full ghost.
+//
 // A change of the build or the view retires the slots that hold a mesh instead of freeing them.
 // Retired slots take room in the slot table and the budget. They stay drawn, and the new meshes
-// stay hidden, until every wanted key has a mesh; a key that needs a slot when none is free frees
+// stay hidden, until every wanted key has a mesh. The full ghost and the mini ghost do this apart from
+// each other, so neither waits for the other; a key that needs a slot when none is free frees
 // a retired one first.
 pub struct GhostScheduler {
     capacity: u32,
     budget_bytes: u64,
-    cells_per_frame: u32,
+    pace: GhostPace,
     generation: Option<u64>,
     slots: Vec<Slot>,
     by_key: HashMap<SectionKey, u32>,
@@ -56,19 +61,21 @@ pub struct GhostScheduler {
     next_serial: u32,
     // Slots handed out whose first report has not arrived.
     unreported: u32,
-    // Slots with `retired` set.
-    retired: u32,
+    // Slots with `retired` set, of the full ghost and of the mini ghost.
+    retired: [u32; 2],
     // The next plan retires the slots whose key left the wanted list, instead of freeing them.
     hold_unwanted: bool,
     // False while the caller's wanted list is still growing; the retired slots stay meanwhile.
     wanted_complete: bool,
-    // Moves on each change that retires slots. Slots that got their first job since the last
-    // change are not drawn while retired slots are.
-    change: u32,
+    // Moves on each change that retires slots, for the full ghost and for the mini ghost. Slots that got
+    // their first job since the last change are not drawn while retired slots of the same ghost are.
+    change: [u32; 2],
+    // The last plan handed out a job.
+    handed_out: bool,
     // How many leading keys of the wanted list get a slot and jobs but no draw.
     undrawn_lead: usize,
-    // The slot whose group is being built.
-    building: Option<u32>,
+    // The slots whose groups are being built, at most `MAX_BUILDING_GROUPS`; a further group waits.
+    building: Vec<u32>,
     // Layer jobs ask for the missing block outline.
     border: bool,
     // Retries scheduled for unloaded chunks since the scheduler was made.
@@ -81,6 +88,10 @@ impl GhostScheduler {
     // measured about 192 bytes per cell. At the default 1024 MiB this gives 4,096 slots. The
     // reported bytes, not this estimate, keep the meshes inside the budget.
     pub const SLOT_BYTES_ESTIMATE: u64 = 256 * 1024;
+
+    // Most mini ghost groups built side by side. Each has one job in flight, so this is also how many
+    // sections of the mini ghost one frame can take. An open group holds a vertex buffer.
+    pub const MAX_BUILDING_GROUPS: usize = 8;
 
     // Most failed keys remembered in one generation.
     pub const MAX_FAILED: usize = 4096;
@@ -104,7 +115,7 @@ impl GhostScheduler {
         let mut scheduler = Self {
             capacity,
             budget_bytes,
-            cells_per_frame: config.cells_per_frame(),
+            pace: GhostPace::new(config.cells_per_frame()),
             generation: None,
             slots: vec![Slot::new(); capacity as usize],
             by_key: HashMap::new(),
@@ -117,12 +128,13 @@ impl GhostScheduler {
             plans: 0,
             next_serial: 1,
             unreported: 0,
-            retired: 0,
+            retired: [0; 2],
             hold_unwanted: false,
             wanted_complete: true,
-            change: 0,
+            change: [0; 2],
+            handed_out: false,
             undrawn_lead: 0,
-            building: None,
+            building: Vec::with_capacity(Self::MAX_BUILDING_GROUPS),
             border: false,
             unloaded_retries: 0,
         };
@@ -155,7 +167,13 @@ impl GhostScheduler {
 
     // A new frame allowance, for the next plan on.
     pub fn set_cells_per_frame(&mut self, cells_per_frame: u32) {
-        self.cells_per_frame = cells_per_frame;
+        self.pace.set_cells_per_frame(cells_per_frame);
+    }
+
+    // A frame starts at `time_seconds`, before its plan.
+    pub fn frame_started(&mut self, time_seconds: f64) {
+        self.pace.frame(time_seconds, self.handed_out);
+        self.handed_out = false;
     }
 
     // Layer jobs from the next plan on ask for the missing block outline, or stop asking. A change drops the
@@ -268,6 +286,14 @@ impl GhostScheduler {
         }
     }
 
+    // The build turned by `by` around the cell at `pivot`: every retired slot is drawn turned from now on.
+    // `corner` and `size` are the lowest corner and the size of the turned build.
+    pub fn turn_retired(&mut self, by: Rotation, pivot: [i32; 3], corner: [i32; 3], size: [u32; 3]) {
+        for slot in self.slots.iter_mut().filter(|slot| slot.retired) {
+            slot.drawn = slot.drawn.map(|draw| draw.turned(by, pivot, corner, size));
+        }
+    }
+
     fn shifted(origin: [i32; 3], shift: [i32; 3]) -> [i32; 3] {
         [0, 1, 2].map(|axis| origin[axis].wrapping_add(shift[axis]))
     }
@@ -281,8 +307,10 @@ impl GhostScheduler {
     // A change while slots are retired keeps the count of the change that retired them, so every
     // slot made since then stays hidden until the swap.
     fn next_change(&mut self) {
-        if self.retired == 0 {
-            self.change = self.change.wrapping_add(1);
+        for (change, retired) in self.change.iter_mut().zip(self.retired) {
+            if retired == 0 {
+                *change = change.wrapping_add(1);
+            }
         }
     }
 
@@ -294,7 +322,7 @@ impl GhostScheduler {
 
     // Slots that hold a mesh of a previous build or view.
     pub fn retired_slots(&self) -> u32 {
-        self.retired
+        self.retired.iter().sum()
     }
 
     // Fills `frame` in place. `wanted` is nearest first; its first `undrawn_lead` keys are built but
@@ -339,11 +367,15 @@ impl GhostScheduler {
         self.free_unwanted(frame);
         self.hold_unwanted = false;
         self.hand_out_jobs(build, wanted, groups, frame);
-        if self.retired > 0 && self.wanted_complete && self.all_built(wanted) {
-            self.release_retired(frame);
+        self.handed_out = !frame.jobs.is_empty();
+        let (miniature, full) = GhostSections::split_miniature(wanted);
+        for (kind, keys) in [(false, full), (true, miniature)] {
+            if self.retired[usize::from(kind)] > 0 && self.wanted_complete && self.all_built(keys) {
+                self.release_retired(kind, frame);
+            }
         }
-        let holding = self.retired > 0;
-        if holding {
+        let holding = self.retired.map(|count| count > 0);
+        if holding != [false; 2] {
             for slot in &self.slots {
                 if let (true, Some(draw)) = (slot.retired, slot.drawn) {
                     frame.draws.push(GhostDraw { origin: Self::shifted(draw.origin, shift), ..draw });
@@ -361,7 +393,8 @@ impl GhostScheduler {
                 continue;
             };
             let slot = &mut self.slots[id as usize];
-            if !slot.has_mesh || (holding && slot.change == self.change) {
+            let kind = usize::from(slot.miniature);
+            if !slot.has_mesh || (holding[kind] && slot.change == self.change[kind]) {
                 continue;
             }
             let draw = GhostSections::draw(build, *key, id, slot.origin);
@@ -371,7 +404,7 @@ impl GhostScheduler {
     }
 
     // True when every wanted key that has not failed holds a mesh.
-    fn all_built(&self, wanted: &[SectionKey]) -> bool {
+    pub fn all_built(&self, wanted: &[SectionKey]) -> bool {
         wanted.iter().all(|key| match self.by_key.get(key) {
             Some(&id) => self.slots[id as usize].has_mesh,
             None => self.failed.contains(key),
@@ -385,10 +418,8 @@ impl GhostScheduler {
         }
         slot.retired = true;
         slot.seen = false;
-        self.retired += 1;
-        if self.building == Some(id) {
-            self.building = None;
-        }
+        self.retired[usize::from(slot.miniature)] += 1;
+        self.building.retain(|slot| *slot != id);
     }
 
     // Frees one retired slot. False when there is none.
@@ -401,9 +432,11 @@ impl GhostScheduler {
         true
     }
 
-    fn release_retired(&mut self, frame: &mut GhostFrame) {
+    // Frees the retired slots of the mini ghost, or of the full ghost.
+    fn release_retired(&mut self, miniature: bool, frame: &mut GhostFrame) {
         for id in 0..self.capacity {
-            if self.slots[id as usize].retired {
+            let slot = &self.slots[id as usize];
+            if slot.retired && slot.miniature == miniature {
                 self.release(id);
                 frame.frees.push(id);
             }
@@ -412,6 +445,7 @@ impl GhostScheduler {
 
     // Records the shim's answers. A report of another generation is dropped.
     pub fn apply_report(&mut self, report: &GhostReport) {
+        self.pace.observe(report);
         for built in &report.built {
             if Some(built.generation) != self.generation {
                 continue;
@@ -429,9 +463,7 @@ impl GhostScheduler {
             if built.ok && slot.is_group() && !slot.finishing {
                 slot.answered = true;
             } else if built.ok {
-                if self.building == Some(built.slot) {
-                    self.building = None;
-                }
+                self.building.retain(|slot| *slot != built.slot);
                 slot.has_mesh = true;
                 self.used_bytes = self.used_bytes - slot.bytes + built.bytes;
                 slot.bytes = built.bytes;
@@ -467,9 +499,9 @@ impl GhostScheduler {
         self.pending_frees.clear();
         self.failed.clear();
         self.unreported = 0;
-        self.retired = 0;
+        self.retired = [0; 2];
         self.hold_unwanted = false;
-        self.building = None;
+        self.building.clear();
     }
 
     fn release(&mut self, id: u32) {
@@ -477,11 +509,9 @@ impl GhostScheduler {
             self.by_key.remove(&key);
         }
         if self.slots[id as usize].retired {
-            self.retired -= 1;
+            self.retired[usize::from(self.slots[id as usize].miniature)] -= 1;
         }
-        if self.building == Some(id) {
-            self.building = None;
-        }
+        self.building.retain(|slot| *slot != id);
         self.used_bytes -= self.slots[id as usize].bytes;
         self.slots[id as usize] = Slot::new();
         self.free.push(id);
@@ -550,9 +580,28 @@ impl GhostScheduler {
         groups: &MiniatureGroups,
         frame: &mut GhostFrame,
     ) {
-        let mut spent = 0_u32;
+        let lead = GhostSections::split_miniature(wanted).0.len();
+        // A full key that finds no room ends the first part only: a mini ghost key can still take the slot of
+        // the farthest full key.
+        if self.hand_out_part(build, wanted, lead..wanted.len(), groups, frame) {
+            self.hand_out_part(build, wanted, 0..lead, groups, frame);
+        }
+    }
+
+    // Hands out jobs for the keys of `part`. False once the frame's cells are spent.
+    fn hand_out_part(
+        &mut self,
+        build: &GhostBuild,
+        wanted: &[SectionKey],
+        part: Range<usize>,
+        groups: &MiniatureGroups,
+        frame: &mut GhostFrame,
+    ) -> bool {
+        let allowance = self.pace.cells();
+        let mut spent = frame.jobs.iter().map(|job| Self::interior_cells(job).max(1)).fold(0, u32::saturating_add);
         let mut cursor = wanted.len();
-        for (index, key) in wanted.iter().enumerate() {
+        for index in part {
+            let key = &wanted[index];
             let group = key.part == SectionPart::MiniatureGroup;
             let members = if group { groups.members(key.x as u32) } else { &[] };
             if group && members.is_empty() {
@@ -565,7 +614,7 @@ impl GhostScheduler {
                     let slot = &self.slots[id as usize];
                     let expired = self.plans.wrapping_sub(slot.issued_at) >= Self::PENDING_PLANS;
                     if group {
-                        match slot.group_step(expired, self.building.is_none()) {
+                        match slot.group_step(expired, self.building.len() < Self::MAX_BUILDING_GROUPS) {
                             Some(next) => step = next,
                             None => continue,
                         }
@@ -580,7 +629,7 @@ impl GhostScheduler {
                     }
                 }
                 None if self.failed.contains(key) => continue,
-                None if group && self.building.is_some() => continue,
+                None if group && self.building.len() >= Self::MAX_BUILDING_GROUPS => continue,
                 None => false,
             };
             if step.0 as usize > members.len() {
@@ -593,7 +642,7 @@ impl GhostScheduler {
                 victim = self.find_victim(wanted, index, &mut cursor);
                 if victim.is_none() {
                     frame.cut = true;
-                    break;
+                    return true;
                 }
             }
 
@@ -614,9 +663,9 @@ impl GhostScheduler {
                 }
             };
             let cells = Self::interior_cells(&job).max(1);
-            if !frame.jobs.is_empty() && spent.saturating_add(cells) > self.cells_per_frame {
+            if !frame.jobs.is_empty() && spent.saturating_add(cells) > allowance {
                 self.carry = Some(job);
-                break;
+                return false;
             }
             spent = spent.saturating_add(cells);
 
@@ -632,14 +681,15 @@ impl GhostScheduler {
                     Some(id) => id,
                     None => {
                         self.carry = Some(job);
-                        break;
+                        return true;
                     }
                 },
             };
             let slot = &mut self.slots[id as usize];
             if !rebuild {
                 *slot = Slot::new();
-                slot.change = self.change;
+                slot.change = self.change[usize::from(group)];
+                slot.miniature = group;
                 self.unreported += 1;
             }
             slot.key = Some(*key);
@@ -666,11 +716,14 @@ impl GhostScheduler {
                 slot.group_next = step.0 + 1;
                 slot.answered = false;
                 slot.finishing = job.mode == GhostJobMode::Finish;
-                self.building = Some(id);
+                if !self.building.contains(&id) {
+                    self.building.push(id);
+                }
             }
             self.next_serial = self.next_serial.wrapping_add(1);
             frame.jobs.push(job);
         }
+        true
     }
 
     // Filled cells inside the part, padding excluded.

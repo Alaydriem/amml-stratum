@@ -3,6 +3,7 @@ use crate::structs::ghost::{
     ChestRole, GhostBlockEntity, GhostBuild, GhostDraw, GhostJob, GhostJobMode, GhostPalette, GhostView, SectionKey,
     SectionPart,
 };
+use crate::structs::marker::Rotation;
 use crate::structs::structure::{BlockState, StateValue};
 
 // Cuts a ghost build into section keys and fills the padded cell grids the mesh jobs read.
@@ -29,14 +30,21 @@ impl GhostSections {
         (Self::MINIATURE_SIZE / longest as f32).min(Self::MAX_FRACTION)
     }
 
+    // The mini ghost keys at the start of a wanted list, and the keys after them.
+    pub fn split_miniature(wanted: &[SectionKey]) -> (&[SectionKey], &[SectionKey]) {
+        let lead = wanted.iter().take_while(|key| key.part == SectionPart::MiniatureGroup).count();
+        wanted.split_at(lead)
+    }
+
     // Where the slot built for `key` is drawn. A full part sits at `built_origin`, the origin of the
     // slot's mesh. The marker and the mini ghost sit diagonally outside the build's lowest corner,
     // so the full ghost never covers them: the marker one block out on X and Z, and the mini ghost,
     // scaled about that corner, with its high X and Z edges on it. A mini ghost group is one box from the corner. The caller adds any move shift.
     pub fn draw(build: &GhostBuild, key: SectionKey, slot: u32, built_origin: [i32; 3]) -> GhostDraw {
         let min = build.world_min;
+        let turn = Rotation::R0;
         if key.part == SectionPart::Marker {
-            return GhostDraw { slot, origin: [min[0] - 1, min[1], min[2] - 1], offset: [0; 3], scale: 1.0 };
+            return GhostDraw { slot, origin: [min[0] - 1, min[1], min[2] - 1], offset: [0; 3], scale: 1.0, turn };
         }
         if key.part == SectionPart::MiniatureGroup {
             return GhostDraw {
@@ -44,9 +52,10 @@ impl GhostSections {
                 origin: min,
                 offset: [min[0] - build.world_max[0] - 1, 0, min[2] - build.world_max[2] - 1],
                 scale: Self::miniature_scale(build),
+                turn,
             };
         }
-        GhostDraw { slot, origin: built_origin, offset: [0; 3], scale: 1.0 }
+        GhostDraw { slot, origin: built_origin, offset: [0; 3], scale: 1.0, turn }
     }
 
     // Every Whole-view section that holds a cell. A section with more cells than
@@ -258,7 +267,7 @@ impl GhostSections {
     }
 
     // The build's size in blocks.
-    fn build_size(build: &GhostBuild) -> [u32; 3] {
+    pub(crate) fn build_size(build: &GhostBuild) -> [u32; 3] {
         [0, 1, 2].map(|axis| (build.world_max[axis] - build.world_min[axis] + 1) as u32)
     }
 

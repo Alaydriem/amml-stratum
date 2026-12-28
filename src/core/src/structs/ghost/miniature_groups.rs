@@ -13,8 +13,9 @@ pub struct MiniatureGroups {
 }
 
 impl MiniatureGroups {
-    // Filled cells one group holds at most. A key that holds more is a group of its own.
-    pub const GROUP_CELLS: u32 = 16_384;
+    // Filled cells one group holds at most. A key that holds more is a group of its own. The loader refuses a group
+    // of more than 65,536 quads, and detailed builds reach 4 quads per cell and more.
+    pub const GROUP_CELLS: u32 = 8_192;
 
     pub fn new() -> Self {
         Self { members: Vec::new(), starts: Vec::new() }

@@ -56,7 +56,7 @@ impl SchedulerHarness {
         for size in sizes {
             for member in 0..*size {
                 keys.push(*next.next().unwrap());
-                cells.push(if member == 0 { 10_000 } else { 1 });
+                cells.push(if member == 0 { 5_000 } else { 1 });
             }
         }
         self.groups.cut(&keys, &cells);

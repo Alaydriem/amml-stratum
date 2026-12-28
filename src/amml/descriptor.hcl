@@ -300,7 +300,7 @@ section "ghost" {
 
   field "ghost.cells_per_frame" {
     label   = "Cells built per frame"
-    help    = "Higher builds faster and costs more frame time"
+    help    = "The fewest cells built per frame. Higher builds faster and costs more frame time"
     kind    = { int = { min = 64, max = 2000, step = 1 } }
     default = 600
     apply   = "Live"

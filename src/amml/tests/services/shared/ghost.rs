@@ -5,6 +5,7 @@ use stratum_core::structs::ghost::{
     GhostBlockEntity, GhostBlockEntityTable, GhostDraw, GhostFrame, GhostJob, GhostPalette, GhostReport, SectionKey,
     SectionPart, SlotBuilt,
 };
+use stratum_core::structs::marker::Rotation;
 use stratum_core::structs::structure::{BlockState, BlockStates};
 
 // Ghost frames as core would publish them, built by hand.
@@ -50,7 +51,7 @@ fn jobs_are_handed_out_once_per_tick() {
     let ghost = SharedGhost::new();
     let mut frame = Frames::frame(1);
     frame.jobs.push(Frames::job(0, 1));
-    frame.draws.push(GhostDraw { slot: 2, origin: [32, 0, 0], offset: [0; 3], scale: 1.0 });
+    frame.draws.push(GhostDraw { slot: 2, origin: [32, 0, 0], offset: [0; 3], scale: 1.0, turn: Rotation::R0 });
     frame.palette = Some(Frames::palette());
     ghost.publish(&frame);
 
@@ -89,7 +90,7 @@ fn an_untaken_frame_latches_into_the_next() {
     first.clear_all = true;
     first.palette = Some(Frames::palette());
     first.jobs.push(Frames::job(0, 1));
-    first.draws.push(GhostDraw { slot: 3, origin: [0, 0, 0], offset: [0; 3], scale: 1.0 });
+    first.draws.push(GhostDraw { slot: 3, origin: [0, 0, 0], offset: [0; 3], scale: 1.0, turn: Rotation::R0 });
     ghost.publish(&first);
     let mut second = Frames::frame(2);
     second.jobs.push(Frames::job(1, 2));

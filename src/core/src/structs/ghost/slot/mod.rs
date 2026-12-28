@@ -26,12 +26,14 @@ pub(crate) struct Slot {
     // Scratch for the plan: the key is on the wanted list.
     pub seen: bool,
     // The slot holds a mesh of the previous build or view. It has no key, is drawn with `drawn`
-    // until the wanted keys all have a mesh, and is then freed.
+    // until the wanted keys of its ghost, full or mini, all have a mesh, and is then freed.
     pub retired: bool,
     // The draw the slot last got.
     pub drawn: Option<GhostDraw>,
     // The scheduler's change count when the slot got its first job.
     pub change: u32,
+    // The slot is one of the mini ghost's.
+    pub miniature: bool,
     // A report for the slot arrived, whatever its mode.
     pub reported: bool,
     // The serial of the first job of the group build in progress. Zero for a Replace slot.
@@ -69,6 +71,7 @@ impl Slot {
             retired: false,
             drawn: None,
             change: 0,
+            miniature: false,
             reported: false,
             group_serial: 0,
             group_next: 0,
@@ -106,7 +109,7 @@ impl Slot {
 
     // The member index of the next group job and whether it starts the build again, or None when
     // no job may go out. `expired` is true when the job in flight waited `PENDING_PLANS` plans;
-    // `idle` is true when no group builds. The first expiry at an index sends the job again, the
+    // `idle` is true when one more group may build. The first expiry at an index sends the job again, the
     // second starts the build again at index 0.
     pub fn group_step(&self, expired: bool, idle: bool) -> Option<(u32, bool)> {
         match self.state {

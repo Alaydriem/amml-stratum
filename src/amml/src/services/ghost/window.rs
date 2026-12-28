@@ -19,6 +19,8 @@ pub struct GhostWindow {
     pub jobs_built: u64,
     pub draw_avg_us: u64,
     pub draw_max_us: u64,
+    // The build time of every frame of the window together.
+    pub build_us: u64,
     // The slowest frame's build time, the sum of that frame's jobs.
     pub build_frame_max_us: u64,
 }

@@ -13,6 +13,8 @@ pub struct GhostReport {
     // The time the frame spent building meshes, the sum of its jobs. For a report that covers more
     // than one frame, the slowest frame.
     pub build_us: u64,
+    // The build time of every frame this report covers.
+    pub build_us_sum: u64,
     pub draw_us_sum: u64,
     pub draw_frames: u32,
     // The slowest single draw among the frames this report covers.
@@ -59,6 +61,7 @@ impl GhostReport {
             self.default_state_blocks = later.default_state_blocks;
         }
         self.build_us = self.build_us.max(later.build_us);
+        self.build_us_sum = self.build_us_sum.saturating_add(later.build_us_sum);
         self.draw_us_sum = self.draw_us_sum.saturating_add(later.draw_us_sum);
         self.draw_frames = self.draw_frames.saturating_add(later.draw_frames);
         self.draw_us_max = self.draw_us_max.max(later.draw_us_max);

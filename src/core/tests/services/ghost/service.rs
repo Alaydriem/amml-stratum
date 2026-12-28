@@ -136,6 +136,11 @@ impl Rig {
             .collect()
     }
 
+    // `draws` of full parts, each turned by `turn` around the cell `pivot`.
+    fn turned_draws(draws: &[GhostDraw], turn: Rotation, pivot: [i32; 3]) -> Vec<GhostDraw> {
+        draws.iter().map(|draw| draw.turned(turn, pivot, [0; 3], [1; 3])).collect()
+    }
+
     fn update(&mut self, marker: Option<&Marker>, loaded: &[(u64, Arc<Structure>)]) {
         self.update_in("W1", marker, loaded);
     }
@@ -825,7 +830,9 @@ fn a_move_settles_into_one_rebuild_after_the_quiet_time() {
     rig.update(Some(&marker), &[]);
     rig.run_to_rest(&marker, &loaded);
     let generation = rig.frame.generation;
-    let shifted = Rig::moved_draws(&rig.frame.draws, [1, 0, 0]);
+    let mut shifted = Rig::moved_draws(&rig.frame.draws, [1, 0, 0]);
+    // the old meshes are drawn in slot order while the new ones are built
+    shifted.sort_by_key(|draw| draw.slot);
     let moved = Marker { origin: [1, 64, 0], ..marker.clone() };
     rig.update(Some(&moved), &loaded);
     assert!(rig.frame.jobs.is_empty());
@@ -862,6 +869,7 @@ fn a_rotate_during_a_shift_rebuilds_at_once() {
     let moved = Marker { origin: [1, 64, 0], ..marker.clone() };
     rig.update(Some(&moved), &loaded);
     assert!(rig.frame.jobs.is_empty());
+    let shifted = Rig::turned_draws(&shifted, Rotation::R90, [1, 64, 0]);
 
     let turned = Marker { rotation: Rotation::R90, ..moved.clone() };
     rig.await_turn(&turned, &loaded);
@@ -940,7 +948,7 @@ fn rotation_change_makes_a_new_build() {
     assert_eq!(rig.full_draws(), drawn);
     assert_eq!(rig.frame.rotation, Rotation::R0);
     rig.await_turn(&turned, &loaded);
-    assert_eq!(rig.full_draws(), drawn);
+    assert_eq!(rig.full_draws(), Rig::turned_draws(&drawn, Rotation::R90, [0, 64, 0]));
     assert!(rig.frame.palette.is_some());
     assert_eq!(rig.frame.rotation, Rotation::R90);
     assert!(!rig.frame.clear_all);
@@ -953,6 +961,7 @@ fn rotation_change_makes_a_new_build() {
     sections.sort();
     assert_eq!(sections, [(0, 4, 0), (0, 4, 1)]);
     assert_eq!(rig.full_draws().len(), 2);
+    assert!(rig.frame.draws.iter().all(|draw| draw.turn == Rotation::R0));
 }
 
 #[test]
@@ -1344,8 +1353,8 @@ fn layer_view_keeps_building_the_groups_undrawn() {
 fn miniature_telemetry_counts_groups_and_sections() {
     let mut rig = Rig::new();
     let marker = Rig::marker(1, Rotation::R0);
-    let names = vec!["stone"; 80 * 16 * 16];
-    let loaded = [(7, GhostFixture::structure([80, 16, 16], &names))];
+    let names = vec!["stone"; 48 * 16 * 16];
+    let loaded = [(7, GhostFixture::structure([48, 16, 16], &names))];
     rig.update(Some(&marker), &[]);
 
     let (keys, _, _) = rig.run_to_rest(&marker, &loaded);

@@ -96,7 +96,7 @@ Settings are in the mod manager panel and saved to `config.hcl` in the mod's con
 | `ghost` | `miniature` | `true` | Show the full build in miniature at its lowest corner; off shows a structure block there |
 | | `draw_distance` | `0` | Draw distance in chunks (`0`–`64`); `0` uses the game's render distance |
 | | `mesh_budget_mb` | `1024` | Graphics memory the ghost blocks can use (`64`–`8192`) |
-| | `cells_per_frame` | `600` | Cells built per frame (`64`–`2000`); higher builds faster and costs more frame time |
+| | `cells_per_frame` | `600` | Fewest cells built per frame (`64`–`2000`). More are built while the frame rate stays steady, for about 2 to 8 ms per frame; a value below `600` also lowers that time |
 | `debug` | `telemetry` | `false` | Log tick and frame cost, thread wake-ups and saves every 2 s |
 
 The `library`, `markers`, `import`, `cache` and `ghost.mesh_budget_mb` settings apply after a restart.

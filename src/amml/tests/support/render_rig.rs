@@ -8,6 +8,7 @@ use amml_api::{BlockEntityCamera, BlockHandle, HookOrder, Listener};
 use stratum_core::structs::ghost::{
     GhostBlockEntity, GhostBlockEntityTable, GhostDraw, GhostFrame, GhostJob, GhostPalette, SectionKey, SectionPart,
 };
+use stratum_core::structs::marker::Rotation;
 use stratum_core::structs::structure::{BlockState, BlockStates};
 
 use super::StratumRig;
@@ -124,7 +125,7 @@ impl RenderRig {
             world_epoch: 1,
             in_world: true,
             slot_capacity: 4,
-            draws: vec![GhostDraw { slot: 0, origin: Self::ORIGIN, offset: [0; 3], scale: 1.0 }],
+            draws: vec![GhostDraw { slot: 0, origin: Self::ORIGIN, offset: [0; 3], scale: 1.0, turn: Rotation::R0 }],
             jobs: vec![job],
             palette: Some(Arc::new(ghost_palette)),
             block_entities: Some(Arc::new(GhostBlockEntityTable::new(Vec::new()))),
@@ -163,7 +164,7 @@ impl RenderRig {
             job.slot = *slot;
             job.origin = origin;
             frame.jobs.push(job);
-            frame.draws.push(GhostDraw { slot: *slot, origin, offset: [0; 3], scale: 1.0 });
+            frame.draws.push(GhostDraw { slot: *slot, origin, offset: [0; 3], scale: 1.0, turn: Rotation::R0 });
         }
         frame
     }
@@ -182,7 +183,7 @@ impl RenderRig {
             world_epoch: 1,
             in_world: true,
             slot_capacity: 4,
-            draws: vec![GhostDraw { slot: 0, origin: Self::ORIGIN, offset: [0; 3], scale: 1.0 }],
+            draws: vec![GhostDraw { slot: 0, origin: Self::ORIGIN, offset: [0; 3], scale: 1.0, turn: Rotation::R0 }],
             ..GhostFrame::new()
         }
     }

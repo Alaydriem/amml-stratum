@@ -6,6 +6,7 @@ use super::GhostWindow;
 #[derive(Debug, Default)]
 pub struct GhostMeter {
     build_frame_us_max: u64,
+    build_us_sum: u64,
     draw_us_sum: u64,
     draw_us_max: u64,
     frames: u64,
@@ -28,6 +29,7 @@ impl GhostMeter {
 
     pub fn observe(&mut self, report: &GhostReport) {
         self.build_frame_us_max = self.build_frame_us_max.max(report.build_us);
+        self.build_us_sum = self.build_us_sum.saturating_add(report.build_us_sum);
         self.draw_us_sum = self.draw_us_sum.saturating_add(report.draw_us_sum);
         self.draw_us_max = self.draw_us_max.max(report.draw_us_max);
         self.frames += u64::from(report.draw_frames);
@@ -63,6 +65,7 @@ impl GhostMeter {
             jobs_built: self.jobs_built,
             draw_avg_us: self.draw_us_sum.checked_div(self.frames).unwrap_or(0),
             draw_max_us: self.draw_us_max,
+            build_us: self.build_us_sum,
             build_frame_max_us: self.build_frame_us_max,
         };
         *self = Self::default();
