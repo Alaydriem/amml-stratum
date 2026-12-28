@@ -239,6 +239,7 @@ impl HandleState {
             ghost_cells_built: window.cells_built,
             ghost_skipped_cells: window.skipped_cells,
             ghost_unloaded_retries: ghost.unloaded_retries,
+            ghost_build_us: window.build_us,
             ghost_build_frame_max_us: window.build_frame_max_us,
             ghost_unknown_blocks: ghost.unknown_blocks,
             ghost_default_state_blocks: ghost.default_state_blocks,

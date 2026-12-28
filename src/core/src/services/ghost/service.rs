@@ -103,6 +103,10 @@ pub struct GhostService {
     failed_slots: u64,
     unknown_blocks: u64,
     default_state_blocks: u64,
+    // When the build or turn that is not fully meshed yet was asked for, for the log. None once it is complete.
+    asked_at: Option<f64>,
+    // The full ghost of that build is complete and logged; only the mini ghost is still built.
+    full_logged: bool,
 }
 
 impl GhostService {
@@ -176,6 +180,8 @@ impl GhostService {
             failed_slots: 0,
             unknown_blocks: 0,
             default_state_blocks: 0,
+            asked_at: None,
+            full_logged: false,
         }
     }
 
@@ -407,6 +413,9 @@ impl GhostService {
         frame.in_world = self.world.is_some();
         frame.border_look = self.config.border_look();
         self.shown = marker.is_some() && allowed;
+        if status.in_world {
+            self.scheduler.frame_started(status.time_seconds);
+        }
         let Some(marker) = marker else {
             self.forget_source();
             self.scheduler.plan(None, &[], &self.miniature_groups, [0; 3], frame);
@@ -422,6 +431,10 @@ impl GhostService {
         }
 
         self.refresh_source(marker, library, loaded);
+        if self.awaiting && self.asked_at.is_none() {
+            self.asked_at = Some(status.time_seconds);
+            self.full_logged = false;
+        }
         self.assemble(marker, library, loaded, status.time_seconds);
         self.apply_changes();
         frame.rotation = self.rotation;
@@ -498,6 +511,29 @@ impl GhostService {
                 self.cut_noticed = true;
                 self.cut_notice = true;
             }
+        }
+        self.log_complete(frame.cut, status.time_seconds);
+    }
+
+    // Logs how long the build or the turn took from the request: once when the full ghost has its last mesh, and
+    // once when the mini ghost has too. With `cut` set, the last mesh is the last one the budget has room for.
+    fn log_complete(&mut self, cut: bool, time_seconds: f64) {
+        let Some(asked_at) = self.asked_at else { return };
+        if self.awaiting || self.scan.is_some() {
+            return;
+        }
+        let (miniature, full) = GhostSections::split_miniature(&self.wanted);
+        if !(cut || self.scheduler.all_built(full)) {
+            return;
+        }
+        let ms = ((time_seconds - asked_at) * 1000.0).max(0.0) as u64;
+        if !self.full_logged {
+            self.full_logged = true;
+            curia::info!("full ghost ready", { ms: ms, parts: full.len(), cut: cut });
+        }
+        if cut || self.scheduler.all_built(miniature) {
+            self.asked_at = None;
+            curia::info!("ghost built", { ms: ms, parts: self.wanted.len(), cut: cut });
         }
     }
 
@@ -606,6 +642,7 @@ impl GhostService {
     // Drops the build and everything derived from the marker.
     fn forget_source(&mut self) {
         self.drop_build();
+        self.asked_at = None;
         self.source = None;
         self.needed.clear();
         self.awaiting = false;
@@ -732,7 +769,7 @@ impl GhostService {
                 let same_palette = self.build.as_ref().is_some_and(|current| current.palette == build.palette);
                 if same_palette {
                     self.resend |= !same_structures;
-                    self.replace(build, rotation);
+                    self.replace(build, rotation, marker.origin);
                 } else {
                     self.install(build, rotation);
                 }
@@ -847,14 +884,16 @@ impl GhostService {
 
     // Puts a moved or turned build of the same palette in place of the current one, in the same
     // generation: the shim keeps its resolved palette and the old meshes stay drawn until the new
-    // ones are built. A turn sends the palette again, so the shim turns the block states.
-    fn replace(&mut self, mut build: GhostBuild, rotation: Rotation) {
+    // ones are built. A turn sends the palette again, so the shim turns the block states, and draws the old
+    // meshes turned around `pivot` until then.
+    fn replace(&mut self, mut build: GhostBuild, rotation: Rotation, pivot: [i32; 3]) {
         let Some(current) = self.build.take() else {
             self.install(build, rotation);
             return;
         };
         build.revision = current.revision;
         self.resend |= rotation != self.rotation;
+        let turn = rotation.turned(-(self.rotation.quarters() as i8));
         self.rotation = rotation;
         self.occupied.clear();
         self.occupied_cells.clear();
@@ -866,7 +905,13 @@ impl GhostService {
         self.changes.clear();
         self.dropped = None;
         self.overflow = false;
-        self.scheduler.retire_all(self.shift);
+        if turn == Rotation::R0 {
+            self.scheduler.retire_all(self.shift);
+        } else {
+            self.scheduler.retire_all([0, 1, 2].map(|axis| pivot[axis].wrapping_sub(self.pivot[axis])));
+            let size = GhostSections::build_size(&build);
+            self.scheduler.turn_retired(turn, pivot, build.world_min, size);
+        }
         self.shift = [0; 3];
         self.build = Some(build);
     }

@@ -51,6 +51,22 @@ impl Rotation {
         }
     }
 
+    // A vector, turned.
+    pub fn turn_vector(self, vector: [f32; 3]) -> [f32; 3] {
+        let [x, y, z] = vector;
+        match self {
+            Self::R0 => [x, y, z],
+            Self::R90 => [-z, y, x],
+            Self::R180 => [-x, y, -z],
+            Self::R270 => [z, y, -x],
+        }
+    }
+
+    // The turn that undoes this one.
+    pub fn inverse(self) -> Rotation {
+        Self::R0.turned(-(self.quarters() as i8))
+    }
+
     // The lowest corner, from the turn's centre cell, of a box of `size` cells whose cell (0, 0, 0)
     // sits at `offset` from the centre cell before the turn, and the size of that box after the turn.
     pub fn turn_box(self, offset: [i64; 3], size: [u32; 3]) -> ([i64; 3], [u32; 3]) {

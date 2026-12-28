@@ -29,6 +29,8 @@ pub struct GhostConfig {
 }
 
 impl GhostConfig {
+    pub const DEFAULT_CELLS_PER_FRAME: u32 = 600;
+
     // The smallest mesh budget: 1 MiB.
     pub const MIN_BUDGET_BYTES: u64 = 1024 * 1024;
     // The smallest frame allowance; the scheduler still hands out one job per frame below it.
@@ -97,7 +99,7 @@ impl Default for GhostConfig {
         Self {
             draw_distance: 0,
             mesh_budget_mb: 1024,
-            cells_per_frame: 600,
+            cells_per_frame: Self::DEFAULT_CELLS_PER_FRAME,
             miniature: true,
             border: false,
             border_empty_colour: Self::DEFAULT_EMPTY_COLOUR,

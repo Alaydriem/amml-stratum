@@ -611,35 +611,19 @@ fn a_group_is_appends_in_order_then_a_finish() {
 }
 
 #[test]
-fn only_one_group_job_is_in_flight() {
-    let boxes: Vec<([i32; 3], [i32; 3])> = (0..10).map(|n| ([n * 16, 0, 0], [n * 16 + 4, 3, 0])).collect();
-    let build = GhostFixture::blocks(&boxes);
-    let mut harness = SchedulerHarness::new(64, 64);
-    let occupied = SchedulerHarness::occupied(&build);
-    harness.groups.cut(&occupied[..4], &[10_000, 1, 10_000, 1]);
-    assert_eq!(harness.groups.group_count(), 2);
-    let mut wanted = harness.group_keys();
-    wanted.extend(occupied.iter().copied());
+fn each_group_has_one_job_in_flight_and_a_group_past_the_limit_waits() {
+    let limit = GhostScheduler::MAX_BUILDING_GROUPS;
+    let build = SchedulerHarness::row(2 * (limit as i32 + 1));
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.cut_groups(&build, &vec![2; limit + 1]);
+    let wanted = harness.group_keys();
 
     harness.plan(&build, &wanted);
-    assert_eq!(harness.group_jobs().len(), 1);
-    assert!(harness.frame.jobs.len() > 1);
-    harness.report_matching(|job| job.key.part != SectionPart::MiniatureGroup, true, 100);
+    assert_eq!(harness.job_keys(), wanted[..limit]);
     for _ in 0..3 {
         harness.plan(&build, &wanted);
-        assert!(harness.group_jobs().is_empty());
-        assert!(!harness.frame.jobs.is_empty());
-        harness.report_jobs(true, 100);
+        assert!(harness.frame.jobs.is_empty());
     }
-
-    let mut group_jobs = 0;
-    for _ in 0..12 {
-        harness.plan(&build, &wanted);
-        assert!(harness.group_jobs().len() <= 1);
-        group_jobs += harness.group_jobs().len();
-        harness.report_jobs(true, 100);
-    }
-    assert!(group_jobs > 0);
 }
 
 #[test]
@@ -664,24 +648,21 @@ fn the_next_group_waits_for_the_finish() {
 }
 
 #[test]
-fn the_next_group_starts_after_the_finish_is_reported() {
-    let build = SchedulerHarness::row(4);
+fn a_waiting_group_starts_after_a_finish_is_reported() {
+    let limit = GhostScheduler::MAX_BUILDING_GROUPS;
+    let build = SchedulerHarness::row(2 * (limit as i32 + 1));
     let mut harness = SchedulerHarness::new(64, 600);
-    harness.cut_groups(&build, &[2, 2]);
+    harness.cut_groups(&build, &vec![2; limit + 1]);
     let wanted = harness.group_keys();
 
-    loop {
+    for _ in 0..3 {
         harness.plan(&build, &wanted);
-        let finish = harness.frame.jobs[0].mode == GhostJobMode::Finish;
+        assert_eq!(harness.job_keys(), wanted[..limit]);
         harness.report_jobs(true, 100);
-        if finish {
-            break;
-        }
     }
     harness.plan(&build, &wanted);
 
-    assert_eq!(harness.frame.jobs.len(), 1);
-    assert_eq!(harness.frame.jobs[0].key, wanted[1]);
+    assert_eq!(harness.job_keys(), wanted[limit..]);
     assert_eq!(harness.frame.jobs[0].group_index, 0);
 }
 
@@ -861,20 +842,21 @@ fn a_failed_append_fails_its_group_only() {
     harness.cut_groups(&build, &[2, 2]);
     let wanted = harness.group_keys();
     harness.plan(&build, &wanted);
-    assert_eq!(harness.frame.jobs[0].key, wanted[0]);
-    harness.report_jobs(false, 0);
+    assert_eq!(harness.job_keys(), wanted);
+    let failed = harness.frame.jobs[0].key;
+    harness.report_matching(|job| job.key != failed, true, 100);
+    harness.report_matching(|job| job.key == failed, false, 100);
 
-    let mut keys = Vec::new();
-    for _ in 0..6 {
+    for _ in 0..2 {
         harness.plan(&build, &wanted);
-        keys.extend(harness.job_keys());
+        assert_eq!(harness.job_keys(), wanted[1..]);
         harness.report_jobs(true, 100);
     }
     harness.plan(&build, &wanted);
 
-    assert!(keys.iter().all(|key| *key == wanted[1]));
-    assert_eq!(keys.len(), 3);
+    assert!(harness.frame.jobs.is_empty());
     assert_eq!(harness.frame.draws.len(), 1);
+    assert_eq!(harness.scheduler.miniature_group_slots(&harness.groups), (1, 2, 100));
 }
 
 #[test]
@@ -925,26 +907,18 @@ fn a_failed_finish_fails_its_group_only() {
     let mut harness = SchedulerHarness::new(64, 600);
     harness.cut_groups(&build, &[2, 2]);
     let wanted = harness.group_keys();
-    loop {
+    for _ in 0..2 {
         harness.plan(&build, &wanted);
-        let finish = harness.frame.jobs[0].mode == GhostJobMode::Finish;
-        assert_eq!(harness.frame.jobs[0].key, wanted[0]);
-        harness.report_jobs(!finish, 100);
-        if finish {
-            break;
-        }
-    }
-
-    let mut keys = Vec::new();
-    for _ in 0..5 {
-        harness.plan(&build, &wanted);
-        keys.extend(harness.job_keys());
         harness.report_jobs(true, 100);
     }
     harness.plan(&build, &wanted);
+    assert_eq!(harness.job_keys(), wanted);
+    assert!(harness.frame.jobs.iter().all(|job| job.mode == GhostJobMode::Finish));
+    harness.report_matching(|job| job.key != wanted[0], true, 100);
+    harness.report_matching(|job| job.key == wanted[0], false, 100);
+    harness.plan(&build, &wanted);
 
-    assert_eq!(keys.len(), 3);
-    assert!(keys.iter().all(|key| *key == wanted[1]));
+    assert!(harness.frame.jobs.is_empty());
     assert_eq!(harness.frame.draws.len(), 1);
     assert_eq!(harness.scheduler.miniature_group_slots(&harness.groups), (1, 2, 100));
 }
@@ -983,18 +957,12 @@ fn fewer_groups_while_one_builds_release_its_slot_and_the_rest_still_finish() {
     let mut harness = SchedulerHarness::new(64, 600);
     harness.cut_groups(&build, &[2, 2]);
     let wanted = harness.group_keys();
-    loop {
-        harness.plan(&build, &wanted);
-        let finish = harness.frame.jobs[0].mode == GhostJobMode::Finish;
-        harness.report_jobs(true, 100);
-        if finish {
-            break;
-        }
-    }
     harness.plan(&build, &wanted);
-    assert_eq!(harness.frame.jobs[0].key, wanted[1]);
-    let released = harness.frame.jobs[0].slot;
-    harness.report_jobs(true, 100);
+    let released = harness.job_slots()[1].1;
+    for _ in 0..3 {
+        harness.report_matching(|job| job.key == wanted[0], true, 100);
+        harness.plan(&build, &wanted);
+    }
 
     harness.cut_groups(&build, &[2]);
     let fewer = harness.group_keys();
@@ -1216,4 +1184,96 @@ fn a_part_built_with_every_chunk_loaded_is_never_built_again_by_ticking() {
         harness.plan(&build, &wanted);
         assert!(harness.frame.jobs.is_empty());
     }
+}
+
+#[test]
+fn the_full_ghost_is_built_before_the_mini_ghost() {
+    let build = GhostFixture::blocks(&[([0, 0, 0], [9, 9, 1]), ([16, 0, 0], [25, 9, 1])]);
+    let mut harness = SchedulerHarness::new(64, 64);
+    harness.cut_groups(&build, &[2]);
+    let full = SchedulerHarness::occupied(&build);
+    let wanted: Vec<SectionKey> = harness.group_keys().iter().chain(&full).copied().collect();
+    let mut order = Vec::new();
+
+    for _ in 0..3 {
+        harness.plan(&build, &wanted);
+        order.extend(harness.job_keys());
+        harness.report_jobs(true, 1000);
+    }
+
+    assert_eq!(order, [full[0], full[1], wanted[0]]);
+}
+
+#[test]
+fn timed_builds_hand_out_more_cells_in_a_frame() {
+    let boxes: Vec<_> = (0..6).map(|n| ([n * 16, 0, 0], [n * 16 + 9, 9, 9])).collect();
+    let build = GhostFixture::blocks(&boxes);
+    let wanted = SchedulerHarness::wanted(&build);
+    let mut harness = SchedulerHarness::new(64, 600);
+    harness.plan(&build, &wanted);
+    assert_eq!(harness.frame.jobs.len(), 1);
+    harness.report_jobs(true, 1000);
+
+    harness.scheduler.apply_report(&GhostReport { cells_built: 1000, build_us_sum: 1000, ..GhostReport::new() });
+    harness.plan(&build, &wanted);
+
+    assert_eq!(harness.frame.jobs.len(), 4);
+}
+
+// The wanted keys of a two-section build with a mini ghost, all built.
+fn settled_with_miniature(harness: &mut SchedulerHarness, build: &GhostBuild) -> Vec<SectionKey> {
+    harness.cut_groups(build, &[2]);
+    let full = SchedulerHarness::occupied(build);
+    let wanted: Vec<SectionKey> = harness.group_keys().iter().chain(&full).copied().collect();
+    harness.settle(build, &wanted, 1000);
+    wanted
+}
+
+// The slots drawn for the mini ghost, or for the full ghost.
+fn drawn(harness: &SchedulerHarness, miniature: bool) -> Vec<u32> {
+    harness.frame.draws.iter().filter(|draw| draw.is_miniature() == miniature).map(|draw| draw.slot).collect()
+}
+
+#[test]
+fn the_full_ghost_swaps_in_while_the_mini_ghost_is_still_built() {
+    let build = SchedulerHarness::row(2);
+    let mut harness = SchedulerHarness::new(64, 600);
+    let wanted = settled_with_miniature(&mut harness, &build);
+    let old_group = drawn(&harness, true);
+
+    harness.scheduler.retire_all([0; 3]);
+    harness.plan(&build, &wanted);
+    let jobs = harness.job_slots();
+    let new_full: Vec<u32> = jobs.iter().filter(|(key, _)| *key != wanted[0]).map(|(_, slot)| *slot).collect();
+    assert_eq!(new_full.len(), 2);
+    harness.report_jobs(true, 1000);
+    harness.plan(&build, &wanted);
+
+    assert_eq!(drawn(&harness, false), new_full);
+    assert_eq!(drawn(&harness, true), old_group);
+
+    harness.report_jobs(true, 1000);
+    harness.settle(&build, &wanted, 1000);
+    assert_eq!(drawn(&harness, true).len(), 1);
+    assert_ne!(drawn(&harness, true), old_group);
+    assert_eq!(harness.scheduler.retired_slots(), 0);
+}
+
+#[test]
+fn a_view_change_while_the_mini_ghost_is_built_keeps_the_new_full_ghost_drawn() {
+    let build = SchedulerHarness::row(2);
+    let mut harness = SchedulerHarness::new(64, 600);
+    let wanted = settled_with_miniature(&mut harness, &build);
+    harness.scheduler.retire_all([0; 3]);
+    harness.plan(&build, &wanted);
+    harness.report_jobs(true, 1000);
+    harness.plan(&build, &wanted);
+    assert_eq!(harness.scheduler.retired_slots(), 1);
+    assert_eq!(drawn(&harness, false).len(), 2);
+
+    harness.scheduler.hold_unwanted();
+    harness.scheduler.set_wanted_complete(false);
+    harness.plan(&build, &wanted[..2]);
+
+    assert_eq!(drawn(&harness, false).len(), 2);
 }

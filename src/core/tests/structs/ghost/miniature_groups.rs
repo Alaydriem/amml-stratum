@@ -12,7 +12,7 @@ fn cut_keeps_order_and_the_cell_limit() {
     ];
     let mut groups = MiniatureGroups::new();
 
-    groups.cut(&keys, &[10_000, 6_000, 1_000, 9_000]);
+    groups.cut(&keys, &[5_000, 3_000, 500, 4_500]);
 
     assert_eq!(groups.group_count(), 2);
     assert_eq!(groups.members(0), &keys[..2]);
@@ -79,7 +79,7 @@ fn keys_totalling_exactly_the_limit_stay_one_group() {
     let keys = [SectionAssert::whole(0, 0, 0), SectionAssert::whole(1, 0, 0), SectionAssert::whole(2, 0, 0)];
     let mut groups = MiniatureGroups::new();
 
-    groups.cut(&keys, &[8_192, 8_192, 1]);
+    groups.cut(&keys, &[4_096, 4_096, 1]);
 
     assert_eq!(groups.group_count(), 2);
     assert_eq!(groups.members(0), &keys[..2]);

@@ -297,7 +297,7 @@ fn full_draw_uses_the_built_origin() {
 
     let draw = GhostSections::draw(&build, SectionAssert::whole(0, 0, 0), 2, [16, 0, -16]);
 
-    assert_eq!(draw, GhostDraw { slot: 2, origin: [16, 0, -16], offset: [0; 3], scale: 1.0 });
+    assert_eq!(draw, GhostDraw { slot: 2, origin: [16, 0, -16], offset: [0; 3], scale: 1.0, turn: Rotation::R0 });
 }
 
 #[test]
