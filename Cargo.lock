@@ -49,8 +49,8 @@ dependencies = [
 
 [[package]]
 name = "amm-abi"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml-modmanager.git?tag=26.71.4#4631f8973c36f5be7d9643a7e63994e955363849"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml-modmanager.git?tag=26.71.5#b70a816d628e3a405cc7b4077d69276798e5c1a7"
 dependencies = [
  "amm-core",
  "amml-api",
@@ -60,8 +60,8 @@ dependencies = [
 
 [[package]]
 name = "amm-client"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml-modmanager.git?tag=26.71.4#4631f8973c36f5be7d9643a7e63994e955363849"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml-modmanager.git?tag=26.71.5#b70a816d628e3a405cc7b4077d69276798e5c1a7"
 dependencies = [
  "amm-abi",
  "amm-core",
@@ -84,8 +84,8 @@ dependencies = [
 
 [[package]]
 name = "amm-core"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml-modmanager.git?tag=26.71.4#4631f8973c36f5be7d9643a7e63994e955363849"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml-modmanager.git?tag=26.71.5#b70a816d628e3a405cc7b4077d69276798e5c1a7"
 dependencies = [
  "amml-abi",
  "amml-api",
@@ -97,6 +97,7 @@ dependencies = [
  "egui",
  "hcl-edit",
  "hcl-rs",
+ "icu_normalizer",
  "png",
  "serde",
  "thiserror",
@@ -105,13 +106,13 @@ dependencies = [
 
 [[package]]
 name = "amml-abi"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 
 [[package]]
 name = "amml-api"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "amml-abi",
  "amml-runtime",
@@ -121,8 +122,8 @@ dependencies = [
 
 [[package]]
 name = "amml-data"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "hcl-rs",
  "pelite",
@@ -132,8 +133,8 @@ dependencies = [
 
 [[package]]
 name = "amml-derive"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "amml-data",
  "clap",
@@ -147,8 +148,8 @@ dependencies = [
 
 [[package]]
 name = "amml-hub-protocol"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "serde",
  "serde_json",
@@ -157,8 +158,8 @@ dependencies = [
 
 [[package]]
 name = "amml-i18n"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "curia",
  "icu_locale_core",
@@ -171,8 +172,8 @@ dependencies = [
 
 [[package]]
 name = "amml-i18n-tool"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "amml-i18n",
  "icu_locale_core",
@@ -184,8 +185,8 @@ dependencies = [
 
 [[package]]
 name = "amml-runtime"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "amml-abi",
  "amml-data",
@@ -198,8 +199,8 @@ dependencies = [
 
 [[package]]
 name = "amml-ui"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 dependencies = [
  "amml-i18n",
  "curia",
@@ -208,8 +209,8 @@ dependencies = [
 
 [[package]]
 name = "amml-ui-rules"
-version = "26.71.4"
-source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.4#b45f5eb4b1e3111221680b6cff056ff66b7126f9"
+version = "26.71.5"
+source = "git+https://github.com/Alaydriem/amml.git?tag=26.71.5#d69897a79113b1f8149f6fa6fa59849b3734f227"
 
 [[package]]
 name = "android_log-sys"
@@ -996,6 +997,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "icu_collections"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd"
+dependencies = [
+ "displaydoc",
+ "potential_utf",
+ "utf8_iter",
+ "yoke",
+ "zerofrom",
+ "zerovec",
+]
+
+[[package]]
 name = "icu_locale_core"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1030,6 +1045,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3632ebbd0c5c3637ba1a40bdf8288f2cb9d2268e73441a69d5fc73d7cfbaa87c"
 
 [[package]]
+name = "icu_normalizer"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "404a3b8c486f205c87fe7f23ab6894d84a4ad76d6e4671ae1981ba7def87c599"
+dependencies = [
+ "icu_collections",
+ "icu_normalizer_data",
+ "icu_properties",
+ "icu_provider",
+ "smallvec",
+ "zerovec",
+]
+
+[[package]]
+name = "icu_normalizer_data"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20f0088bfb7441f7a37fa0c9e20cb1e9cba1cac6b9ce8cd2a6dc44294f8e8cbc"
+
+[[package]]
 name = "icu_plurals"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1047,6 +1082,27 @@ name = "icu_plurals_data"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d43ff7df2c1a1d41588a6ddcba354d513d4a3e10eec22c06fe56d13c12a848ea"
+
+[[package]]
+name = "icu_properties"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ea83d991c56158f7cf898bf86436c1dfe7c07ee82fe88951f2695c9f37a379f"
+dependencies = [
+ "displaydoc",
+ "icu_collections",
+ "icu_locale_core",
+ "icu_properties_data",
+ "icu_provider",
+ "zerotrie",
+ "zerovec",
+]
+
+[[package]]
+name = "icu_properties_data"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b98f29af82d02b163fe50161388350e743bb3107cc8e8c2f7314cb505faddfcf"
 
 [[package]]
 name = "icu_provider"
@@ -2017,10 +2073,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
+name = "utf8_iter"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af3bd9d3e571c26fcce9d033b87ea5ab061b8d2ffe9b7a5675d810d68f03edf0"
+dependencies = [
+ "utf_types",
+]
+
+[[package]]
 name = "utf8parse"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
+
+[[package]]
+name = "utf_types"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "uuid"
@@ -2388,6 +2459,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f"
 dependencies = [
  "displaydoc",
+ "yoke",
+ "zerofrom",
  "zerovec",
 ]
 

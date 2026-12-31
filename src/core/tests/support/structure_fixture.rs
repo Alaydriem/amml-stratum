@@ -12,6 +12,8 @@ pub struct StructureFixture {
     origin: Option<[i32; 3]>,
     // Palette entries: name and states in file order.
     palette: Vec<(String, Vec<(String, NbtTag)>)>,
+    // The block version of every palette entry.
+    version: i32,
     primary: Vec<i32>,
     secondary: Vec<i32>,
     // When set, each layer is `count` copies of one value (primary, secondary), written straight
@@ -40,6 +42,7 @@ impl StructureFixture {
             size,
             origin: None,
             palette: Vec::new(),
+            version: 18_153_475,
             primary: vec![-1; cells],
             secondary: vec![-1; cells],
             fill: None,
@@ -113,6 +116,12 @@ impl StructureFixture {
         self
     }
 
+    // Writes the palette as saved with the block version `version`.
+    pub fn version(mut self, version: i32) -> Self {
+        self.version = version;
+        self
+    }
+
     pub fn origin(mut self, origin: [i32; 3]) -> Self {
         self.origin = Some(origin);
         self
@@ -159,7 +168,7 @@ impl StructureFixture {
                     NbtTag::Compound(NbtCompound::new(vec![
                         ("name".to_string(), NbtTag::String(name.clone())),
                         ("states".to_string(), NbtTag::Compound(NbtCompound::new(states.clone()))),
-                        ("version".to_string(), NbtTag::Int(18_153_475)),
+                        ("version".to_string(), NbtTag::Int(self.version)),
                     ]))
                 })
                 .collect(),

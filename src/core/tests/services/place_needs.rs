@@ -70,6 +70,21 @@ fn a_double_slab_needs_its_slab_twice() {
 }
 
 #[test]
+fn a_copper_double_slab_needs_its_slab_twice() {
+    let bottom = [("minecraft:vertical_half", StateValue::Text("bottom".to_string()))];
+    let needs = Needs::of(vec![BlockFactory::block("waxed_double_cut_copper_slab", &bottom)]);
+    assert_eq!(
+        *needs.need(0),
+        PlaceNeed::Place {
+            item: BlockFactory::item("waxed_cut_copper_slab"),
+            rule: FaceRule::Any,
+            slab_of: Some("minecraft:waxed_cut_copper_slab".to_string()),
+            half: Half::Any,
+        }
+    );
+}
+
+#[test]
 fn wall_torches_need_a_wall_and_torches_a_floor() {
     let needs = Needs::of(vec![
         BlockFactory::plain("wall_torch"),

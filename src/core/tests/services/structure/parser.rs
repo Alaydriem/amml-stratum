@@ -537,3 +537,24 @@ fn a_key_outside_the_structure_is_skipped() {
     assert_eq!(structure.block_entities.len(), 1);
     assert!(structure.block_entities.entry_of(7).is_some());
 }
+
+#[test]
+fn a_palette_of_an_old_game_version_reads_as_the_current_blocks() {
+    let bytes = StructureFixture::new([2, 1, 1])
+        .block(0, 0, 0, "minecraft:concrete")
+        .state("color", NbtTag::String("gray".to_string()))
+        .block(1, 0, 0, "minecraft:observer")
+        .state("facing_direction", NbtTag::Int(4))
+        .state("powered_bit", NbtTag::Byte(0))
+        .version(0x0110_0010)
+        .bytes();
+
+    let structure = StructureParser::parse(&bytes).unwrap();
+
+    assert_eq!(structure.palette[0].name, "minecraft:gray_concrete");
+    assert!(structure.palette[0].states.is_empty());
+    let observer = &structure.palette[1].states;
+    assert_eq!(observer.get("minecraft:facing_direction"), Some(&StateValue::Text("west".to_string())));
+    assert_eq!(observer.get("powered_bit"), Some(&StateValue::Bool(false)));
+    assert_eq!(observer.get("facing_direction"), None);
+}

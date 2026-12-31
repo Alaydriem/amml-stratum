@@ -65,6 +65,23 @@ fn double_slab_costs_two_slabs() {
         BlockFactory::one("stone_brick_slab", 2)
     );
     assert_eq!(rules.items_for(&BlockFactory::plain("oak_slab")), BlockFactory::one("oak_slab", 1));
+    let copper = [
+        ("double_cut_copper_slab", "cut_copper_slab"),
+        ("exposed_double_cut_copper_slab", "exposed_cut_copper_slab"),
+        ("waxed_oxidized_double_cut_copper_slab", "waxed_oxidized_cut_copper_slab"),
+    ];
+    for (block, item) in copper {
+        assert_eq!(rules.items_for(&BlockFactory::plain(block)), BlockFactory::one(item, 2), "{block}");
+    }
+}
+
+#[test]
+fn the_upper_half_of_a_pitcher_crop_costs_nothing() {
+    let rules = ItemRules::new();
+    let upper = [("upper_block_bit", StateValue::Bool(true))];
+    let lower = [("upper_block_bit", StateValue::Bool(false))];
+    assert_eq!(rules.items_for(&BlockFactory::block("pitcher_crop", &upper)), ItemCost::None);
+    assert_eq!(rules.items_for(&BlockFactory::block("pitcher_crop", &lower)), BlockFactory::one("pitcher_pod", 1));
 }
 
 #[test]
@@ -75,6 +92,8 @@ fn wall_and_standing_variants_cost_their_item() {
         ("spruce_wall_sign", "spruce_sign"),
         ("standing_sign", "oak_sign"),
         ("spruce_standing_sign", "spruce_sign"),
+        ("darkoak_wall_sign", "dark_oak_sign"),
+        ("darkoak_standing_sign", "dark_oak_sign"),
         ("wall_banner", "banner"),
         ("standing_banner", "banner"),
     ];
@@ -121,6 +140,19 @@ fn changed_items_map_to_their_item() {
         ("tripwire", "string"),
         ("farmland", "dirt"),
         ("grass_path", "dirt"),
+        ("trip_wire", "string"),
+        ("reeds", "sugar_cane"),
+        ("sweet_berry_bush", "sweet_berries"),
+        ("cave_vines", "glow_berries"),
+        ("cave_vines_body_with_berries", "glow_berries"),
+        ("cave_vines_head_with_berries", "glow_berries"),
+        ("torchflower_crop", "torchflower_seeds"),
+        ("pitcher_crop", "pitcher_pod"),
+        ("bamboo_sapling", "bamboo"),
+        ("daylight_detector_inverted", "daylight_detector"),
+        ("powder_snow", "powder_snow_bucket"),
+        ("tube_coral_wall_fan", "tube_coral_fan"),
+        ("dead_horn_coral_wall_fan", "dead_horn_coral_fan"),
     ];
     for (block, item) in cases {
         assert_eq!(rules.items_for(&BlockFactory::plain(block)), BlockFactory::one(item, 1), "{block}");
@@ -189,7 +221,7 @@ fn other_namespaces_pass_through() {
 #[test]
 fn stack_sizes_follow_the_table() {
     let rules = ItemRules::new();
-    let ones = ["water_bucket", "lava_bucket", "bed", "red_bed", "cake"];
+    let ones = ["water_bucket", "lava_bucket", "powder_snow_bucket", "bed", "red_bed", "cake"];
     let sixteens =
         ["oak_sign", "spruce_hanging_sign", "banner", "armor_stand", "snowball", "egg", "ender_pearl", "honey_bottle"];
     for name in ones {

@@ -74,7 +74,7 @@ impl ShapeRules {
         {
             return (BlockShape::Cross, Occlusion::None);
         }
-        if name.ends_with("_slab") && !name.contains("double_slab") {
+        if name.ends_with("_slab") && !name.contains("double_") {
             let top = matches!(block.states.get("minecraft:vertical_half"), Some(StateValue::Text(half)) if half == "top")
                 || Self::flag(block, "top_slot_bit");
             let (min, max) = if top { ([0, 8, 0], [16, 16, 16]) } else { ([0, 0, 0], [16, 8, 16]) };
