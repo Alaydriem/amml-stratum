@@ -29,8 +29,9 @@ fn a_slab_sits_in_the_half_its_state_names() {
     let lower = BlockShape::Box { min: [0, 0, 0], max: [16, 8, 16] };
     assert_eq!(ShapeRules::shape(&BlockFactory::plain("oak_slab")).0, lower);
     // a double slab is a full block
-    let double = ShapeRules::shape(&BlockFactory::plain("stone_double_slab"));
-    assert_eq!(double, (BlockShape::Cube, Occlusion::Opaque));
+    for name in ["stone_double_slab", "double_cut_copper_slab", "waxed_oxidized_double_cut_copper_slab"] {
+        assert_eq!(ShapeRules::shape(&BlockFactory::plain(name)), (BlockShape::Cube, Occlusion::Opaque), "{name}");
+    }
 }
 
 #[test]

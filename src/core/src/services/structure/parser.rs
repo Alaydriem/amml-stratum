@@ -4,7 +4,7 @@ use std::io::Read;
 use flate2::read::ZlibDecoder;
 
 use crate::errors::StructureError;
-use crate::services::{NbtReader, NbtWriter};
+use crate::services::{BlockUpgradeData, BlockUpgrader, NbtReader, NbtWriter};
 use crate::structs::nbt::{NbtCompound, NbtLimits, NbtTag};
 use crate::structs::structure::{
     BlockEntities, BlockLayer, BlockState, BlockStates, SparseLayer, StateValue, Structure, StructureSize,
@@ -159,10 +159,11 @@ impl StructureParser {
     fn read_palette(structure: &NbtCompound) -> Result<Vec<BlockState>, StructureError> {
         let palette = Self::compound(structure, "palette")?;
         let default = Self::compound(palette, "default")?;
-        Self::list(default, "block_palette")?.iter().map(Self::read_block_state).collect()
+        let upgrader = BlockUpgrader::new(BlockUpgradeData::load());
+        Self::list(default, "block_palette")?.iter().map(|tag| Self::read_block_state(tag, &upgrader)).collect()
     }
 
-    fn read_block_state(tag: &NbtTag) -> Result<BlockState, StructureError> {
+    fn read_block_state(tag: &NbtTag, upgrader: &BlockUpgrader) -> Result<BlockState, StructureError> {
         let NbtTag::Compound(entry) = tag else {
             return Err(StructureError::MissingField("block_palette"));
         };
@@ -174,7 +175,11 @@ impl StructureParser {
             None => BlockStates::default(),
             Some(_) => return Err(StructureError::MissingField("states")),
         };
-        Ok(BlockState::new(name.clone(), states))
+        let block = BlockState::new(name.clone(), states);
+        match entry.get("version") {
+            Some(NbtTag::Int(version)) => Ok(upgrader.upgrade(block, *version)),
+            _ => Ok(block),
+        }
     }
 
     // Keeps byte, short, int and string states. Other tag types are not block states.

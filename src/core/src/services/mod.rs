@@ -24,7 +24,9 @@ pub mod stratum_controller;
 pub mod structure;
 
 pub use atomic_file::AtomicFile;
-pub use block::{BlockClassifier, BlockEntityNames, BlockEntityTurner, BlockStateTurner};
+pub use block::{
+    BlockClassifier, BlockEntityNames, BlockEntityTurner, BlockStateTurner, BlockUpgradeData, BlockUpgrader,
+};
 pub use build::{BuildOrder, BuildOrderWorker, BuildService, BuildSession, BuildSettingsStore};
 pub use chest_pairer::ChestPairer;
 pub use clear_planner::ClearPlanner;

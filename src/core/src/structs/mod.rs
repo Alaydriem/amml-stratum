@@ -14,4 +14,5 @@ pub mod nbt;
 pub mod preview;
 pub mod snapshot;
 pub mod structure;
+pub mod upgrade;
 pub mod worker_wakeups;

@@ -35,13 +35,14 @@ impl PlaceNeeds {
                 needs.push(PlaceNeed::NotTarget);
                 continue;
             }
+            let is_double_slab = ItemRules::single_slab(short).is_some();
             let (item, slab_of) = match rules.items_for(block) {
                 ItemCost::None => {
                     needs.push(PlaceNeed::NotTarget);
                     continue;
                 }
-                ItemCost::One(item, count) => {
-                    let slab_of = (count == 2 && short.ends_with("_double_slab")).then(|| item.0.clone());
+                ItemCost::One(item, _) => {
+                    let slab_of = is_double_slab.then(|| item.0.clone());
                     (item, slab_of)
                 }
                 ItemCost::Two(first, ..) => (first, None),
@@ -50,7 +51,7 @@ impl PlaceNeeds {
                 item,
                 rule: Self::rule_for(short),
                 slab_of,
-                half: Self::half_of(short, block),
+                half: if is_double_slab { Half::Any } else { Self::half_of(block) },
             });
         }
         Self { needs, names }
@@ -65,12 +66,9 @@ impl PlaceNeeds {
         self.names.get(usize::from(palette_id)).map(String::as_str)
     }
 
-    // The half a slab or stair fills. A double slab fills both halves, so it is `Any` even when the structure gives it
-    // a `minecraft:vertical_half` state.
-    fn half_of(short: &str, block: &BlockState) -> Half {
-        if short.ends_with("_double_slab") {
-            return Half::Any;
-        }
+    // The half a single slab or stair fills. A double slab fills both halves, so it is `Any` even when the structure
+    // gives it a `minecraft:vertical_half` state, and the caller does not ask.
+    fn half_of(block: &BlockState) -> Half {
         if let Some(StateValue::Text(text)) = block.states.get("minecraft:vertical_half") {
             return match text.as_str() {
                 "top" => Half::Top,

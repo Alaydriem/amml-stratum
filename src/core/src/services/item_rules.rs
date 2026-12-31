@@ -6,7 +6,7 @@ use crate::structs::structure::{BlockState, StateValue};
 const LIGHT_BLOCK_PREFIX: &str = "light_block_";
 
 // Items that stack to 1. Items ending in `_bed` stack to 1 as well.
-const STACK_ONE: &[&str] = &["bed", "cake", "lava_bucket", "water_bucket"];
+const STACK_ONE: &[&str] = &["bed", "cake", "lava_bucket", "powder_snow_bucket", "water_bucket"];
 
 // Items that stack to 16. Items ending in `_sign` stack to 16 as well.
 const STACK_SIXTEEN: &[&str] = &["armor_stand", "banner", "egg", "ender_pearl", "honey_bottle", "snowball"];
@@ -42,9 +42,16 @@ impl ItemRules {
 
     // Blocks whose item has another name, sorted by block name.
     pub const RENAMED: &[(&str, &str)] = &[
+        ("bamboo_sapling", "bamboo"),
         ("beetroot", "beetroot_seeds"),
         ("carrots", "carrot"),
+        ("cave_vines", "glow_berries"),
+        ("cave_vines_body_with_berries", "glow_berries"),
+        ("cave_vines_head_with_berries", "glow_berries"),
         ("cocoa", "cocoa_beans"),
+        ("darkoak_standing_sign", "dark_oak_sign"),
+        ("darkoak_wall_sign", "dark_oak_sign"),
+        ("daylight_detector_inverted", "daylight_detector"),
         ("farmland", "dirt"),
         ("grass_path", "dirt"),
         ("lit_blast_furnace", "blast_furnace"),
@@ -54,13 +61,19 @@ impl ItemRules {
         ("lit_redstone_ore", "redstone_ore"),
         ("lit_smoker", "smoker"),
         ("melon_stem", "melon_seeds"),
+        ("pitcher_crop", "pitcher_pod"),
         ("potatoes", "potato"),
+        ("powder_snow", "powder_snow_bucket"),
         ("powered_comparator", "comparator"),
         ("powered_repeater", "repeater"),
         ("pumpkin_stem", "pumpkin_seeds"),
         ("redstone_wire", "redstone"),
+        ("reeds", "sugar_cane"),
         ("standing_banner", "banner"),
         ("standing_sign", "oak_sign"),
+        ("sweet_berry_bush", "sweet_berries"),
+        ("torchflower_crop", "torchflower_seeds"),
+        ("trip_wire", "string"),
         ("tripwire", "string"),
         ("unlit_redstone_torch", "redstone_torch"),
         ("unpowered_comparator", "comparator"),
@@ -89,8 +102,8 @@ impl ItemRules {
         if BlockClassifier::is_second_half(block) {
             return ItemCost::None;
         }
-        if let Some(base) = name.strip_suffix("_double_slab") {
-            return ItemCost::One(Self::item(&format!("{base}_slab")), 2);
+        if let Some(slab) = Self::single_slab(name) {
+            return ItemCost::One(Self::item(&slab), 2);
         }
         if name == "candle_cake" {
             return ItemCost::Two(Self::item("cake"), 1, Self::item("candle"), 1);
@@ -109,6 +122,10 @@ impl ItemRules {
                 return ItemCost::One(Self::item(name), Self::count_state(block, "height").saturating_add(1));
             }
             "turtle_egg" => return ItemCost::One(Self::item(name), Self::egg_count(block)),
+            // One pod grows into both halves.
+            "pitcher_crop" if Self::number(block, "upper_block_bit").is_some_and(|bit| bit != 0) => {
+                return ItemCost::None;
+            }
             "water" => return Self::bucket(block, "water_bucket"),
             "lava" => return Self::bucket(block, "lava_bucket"),
             _ => {}
@@ -125,7 +142,19 @@ impl ItemRules {
         if let Some(wood) = name.strip_suffix("_standing_sign") {
             return ItemCost::One(Self::item(&format!("{wood}_sign")), 1);
         }
+        if let Some(coral) = name.strip_suffix("_coral_wall_fan") {
+            return ItemCost::One(Self::item(&format!("{coral}_coral_fan")), 1);
+        }
         ItemCost::One(Self::item(name), 1)
+    }
+
+    // The slab that a double slab is made of, both without the namespace. `None` for any other block. The copper names
+    // have `double` before the material: `waxed_double_cut_copper_slab`.
+    pub fn single_slab(name: &str) -> Option<String> {
+        if let Some(base) = name.strip_suffix("_double_slab") {
+            return Some(format!("{base}_slab"));
+        }
+        name.strip_suffix("double_cut_copper_slab").map(|prefix| format!("{prefix}cut_copper_slab"))
     }
 
     pub fn stack_size(&self, item: &ItemId) -> u32 {
